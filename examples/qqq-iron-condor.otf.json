@@ -1,0 +1,24 @@
+{
+  "otf": "1.0",
+  "created": "2026-12-07T12:00:00-05:00",
+  "strategy": "iron-condor",
+  "thesis": "Neutral to the trend. This trade ranks on what it is expected to make for each dollar of risk.",
+  "underlying": { "symbol": "QQQ", "type": "equity" },
+  "quantity": 1,
+  "legs": [
+    { "type": "option", "action": "buy", "ratio": 1, "expiration": "2027-01-15", "strike": 565, "right": "put" },
+    { "type": "option", "action": "sell", "ratio": 1, "expiration": "2027-01-15", "strike": 580, "right": "put" },
+    { "type": "option", "action": "sell", "ratio": 1, "expiration": "2027-01-15", "strike": 680, "right": "call" },
+    { "type": "option", "action": "buy", "ratio": 1, "expiration": "2027-01-15", "strike": 695, "right": "call" }
+  ],
+  "entry": { "type": "limit", "price": 5.43, "effect": "credit" },
+  "exit": { "profitTarget": { "percent": 75 } },
+  "reference": { "asOf": "2026-12-07T12:00:00-05:00", "underlyingPrice": 643.89 },
+  "analytics": {
+    "maxProfit": 543,
+    "maxLoss": 957,
+    "breakevens": [574.57, 685.43],
+    "pop": 0.61,
+    "x-beta-weighted-delta": -46.88
+  }
+}

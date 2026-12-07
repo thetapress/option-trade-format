@@ -519,6 +519,7 @@ The `examples` directory holds each trade in both forms. The `.otf.json` file is
 | `long-call` | The smallest valid document. |
 | `bull-call-spread` | A two-leg debit spread with a quantity. |
 | `iron-condor` | Every member: entry conditions, exit plan, snapshot, leg quotes, analytics. |
+| `qqq-iron-condor` | The trade shown in the README, with an extension member in `analytics`. |
 | `calendar-spread` | Legs with different expirations and an exit date. |
 | `covered-call` | A stock leg with a ratio of 100 shares. |
 | `call-ratio-backspread` | Unequal ratios and an entry at even. |

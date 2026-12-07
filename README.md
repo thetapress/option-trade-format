@@ -4,31 +4,87 @@ OTF is an open format for sharing one complete suggested option trade. An author
 
 It covers single-leg and multi-leg strategies on US stocks, ETFs, indexes and futures, including share and futures legs.
 
-The same trade has two forms. The compact form fits in a chat message:
+## Example
+
+Here is a suggested trade as an analysis tool shows it: an iron condor on QQQ that expires on 15 January 2027.
+
+![Payoff chart of a QQQ iron condor with strikes 565, 580, 680 and 695](docs/qqq-iron-condor.png)
+
+The chart tells a person everything about the trade. OTF carries the same trade as data, in two forms.
+
+### Compact form
+
+The compact form is one line that fits in a chat message:
 
 ```
-OTF1 SPY x2 +1 2027-01-15 600C -1 2027-01-15 610C @4.2db tif=day
+OTF1 QQQ x1 +1 2027-01-15 565P -1 2027-01-15 580P -1 2027-01-15 680C +1 2027-01-15 695C @5.43cr tp=75% ref=643.89 asof=2026-12-07T12:00:00-05:00
 ```
 
-The JSON form is for systems, and can also carry the rationale, quotes and analytics:
+Read it from left to right:
+
+| Token | Meaning |
+|---|---|
+| `OTF1` | Format and major version. |
+| `QQQ` | The underlying. |
+| `x1` | One condor. |
+| `+1 2027-01-15 565P` | Buy 1 put, strike 565. |
+| `-1 2027-01-15 580P` | Sell 1 put, strike 580. |
+| `-1 2027-01-15 680C` | Sell 1 call, strike 680. |
+| `+1 2027-01-15 695C` | Buy 1 call, strike 695. |
+| `@5.43cr` | Limit order for a net credit of 5.43, which is the $543.00 on the chart. |
+| `tp=75%` | Take profit at 75% of the credit, which is $407.25. |
+| `ref=643.89` | QQQ traded at 643.89 when the trade was priced. |
+| `asof=…` | The time of that price, 12:00 Eastern. |
+
+A leg can also be an OCC symbol copied from a broker platform, such as `+1 QQQ270115P00565000`.
+
+### JSON form
+
+The JSON form is for systems. It holds the same trade, and can also carry the rationale and the figures from the chart:
 
 ```json
 {
   "otf": "1.0",
-  "strategy": "bull-call-spread",
-  "underlying": { "symbol": "SPY", "type": "equity" },
-  "quantity": 2,
+  "created": "2026-12-07T12:00:00-05:00",
+  "strategy": "iron-condor",
+  "thesis": "Neutral to the trend. This trade ranks on what it is expected to make for each dollar of risk.",
+  "underlying": { "symbol": "QQQ", "type": "equity" },
+  "quantity": 1,
   "legs": [
-    { "type": "option", "action": "buy", "ratio": 1, "expiration": "2027-01-15", "strike": 600, "right": "call" },
-    { "type": "option", "action": "sell", "ratio": 1, "expiration": "2027-01-15", "strike": 610, "right": "call" }
+    { "type": "option", "action": "buy", "ratio": 1, "expiration": "2027-01-15", "strike": 565, "right": "put" },
+    { "type": "option", "action": "sell", "ratio": 1, "expiration": "2027-01-15", "strike": 580, "right": "put" },
+    { "type": "option", "action": "sell", "ratio": 1, "expiration": "2027-01-15", "strike": 680, "right": "call" },
+    { "type": "option", "action": "buy", "ratio": 1, "expiration": "2027-01-15", "strike": 695, "right": "call" }
   ],
-  "entry": { "type": "limit", "price": 4.2, "effect": "debit", "tif": "day" }
+  "entry": { "type": "limit", "price": 5.43, "effect": "credit" },
+  "exit": { "profitTarget": { "percent": 75 } },
+  "reference": { "asOf": "2026-12-07T12:00:00-05:00", "underlyingPrice": 643.89 },
+  "analytics": {
+    "maxProfit": 543,
+    "maxLoss": 957,
+    "breakevens": [574.57, 685.43],
+    "pop": 0.61,
+    "x-beta-weighted-delta": -46.88
+  }
 }
 ```
 
-Both say: buy two SPY 600/610 call spreads expiring 2027-01-15 for a net debit of 4.20, as a day order.
+How the chart maps to the document:
 
-A compact leg can also be an OCC symbol copied from a broker platform, such as `+1 SPY270115C00600000`.
+| On the chart | In the document |
+|---|---|
+| QQQ iron condor, 15 Jan, 565/580/680/695 | `underlying`, `strategy` and the four `legs` |
+| Credit $543.00 | `entry.price` of 5.43 with an `effect` of `credit`, and `analytics.maxProfit` |
+| Max loss $957.00 | `analytics.maxLoss` |
+| POP 61% | `analytics.pop` |
+| Break-even 574.57 and 685.43 | `analytics.breakevens` |
+| Take profit at 75% | `exit.profitTarget` |
+| Spot 643.89, as priced at 12:00 ET | `reference` |
+| Beta-weighted delta −46.88 | `analytics.x-beta-weighted-delta`, an extension member |
+
+Only the `legs` decide what is traded. The entry price and the analytics are the author's figures at 12:00. A receiver prices the trade again from live quotes before it shows an order to the user.
+
+This trade is in the repository as `examples/qqq-iron-condor.otf.json` and `examples/qqq-iron-condor.otf.txt`.
 
 ## Contents
 
@@ -36,7 +92,7 @@ A compact leg can also be an OCC symbol copied from a broker platform, such as `
 |---|---|
 | `spec/otf-1.0.md` | The specification. Start here. |
 | `schema/otf-1.0.schema.json` | JSON Schema (draft 2020-12) for the JSON form. |
-| `examples/` | Nine trades, each as `.otf.json` and as compact `.otf.txt`. |
+| `examples/` | Ten trades, each as `.otf.json` and as compact `.otf.txt`. |
 | `otf/` | Reference validator and converter in Python. |
 | `tests/` | Tests for the reference implementation and the examples. |
 
