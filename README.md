@@ -4,6 +4,20 @@ OTF is an open format for sharing one complete suggested option trade. An author
 
 It covers single-leg and multi-leg strategies on US stocks, ETFs, indexes and futures, including share and futures legs.
 
+## Why OTF?
+
+### Where OTF fits in
+
+Existing standards each cover one part of the problem:
+
+- **OCC symbols** identify individual contracts.
+- **FIX** handles institutional order routing.
+- **thinkorswim strings and OptionStrat URLs** share trades within a single vendor.
+
+OTF sits in the middle. It is a vendor-neutral schema that pairs a human-readable compact string with a strict JSON payload.
+
+It also adds features retail traders actually share, such as `45dte` or `0.16dP` templates, exit targets, and reference spot prices. None of this locks the trade to one broker.
+
 ## Example
 
 Here is a suggested trade as an analysis tool shows it: an iron condor on QQQ that expires on 15 January 2027.
