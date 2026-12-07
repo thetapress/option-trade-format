@@ -190,3 +190,7 @@ The specification stays the authority. `AGENTS.md` is a guide to it, and says so
 ## Status
 
 Version 1.0 is a draft. It covers opening trades only. Trades that close, roll or adjust a position are left for a later version.
+
+## License
+
+The specification, schema, examples and reference code are released under the MIT License. See `LICENSE`.
