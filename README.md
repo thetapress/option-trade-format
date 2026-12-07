@@ -113,6 +113,7 @@ Two receivers can pick different contracts from the same template, because delta
 | `examples/` | Twelve trades, each as `.otf.json` and as compact `.otf.txt`. |
 | `otf/` | Reference validator and converter in Python. |
 | `tests/` | Tests for the reference implementation and the examples. |
+| `AGENTS.md` | A guide for AI agents that add OTF support to a product. |
 
 ## Reference tool
 
@@ -143,6 +144,26 @@ doc = from_compact("OTF1 SPY +1 2027-01-15 600C @9.8db")
 issues = validate(doc)   # an empty list means the document is valid
 text = to_compact(doc)
 ```
+
+## Implementing OTF with an AI agent
+
+If you use an AI coding agent to add OTF support to your product, point it at `AGENTS.md`. That file is written for agents. It covers:
+
+- What the format can express, with the specification section for each feature.
+- The rules that implementations most often get wrong.
+- Step-by-step guides for writing OTF and for reading it.
+- Hints for parsing the compact form.
+- How to test the result against the example files and the reference tool.
+
+A prompt like this is enough to start:
+
+```
+Read AGENTS.md and spec/otf-1.0.md in the option-trade-format repository.
+Add support for importing OTF trades into our order ticket, and check
+the result against the files in examples/.
+```
+
+The specification stays the authority. `AGENTS.md` is a guide to it, and says so.
 
 ## Design choices
 
