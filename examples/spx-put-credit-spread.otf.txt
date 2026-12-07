@@ -1,0 +1,1 @@
+OTF1 ^SPX -1 2027-01-22 6700P root=SPXW +1 2027-01-22 6650P root=SPXW @4.5cr worst=4.2 undmin=6850 tp=50% sl=9 below=6720 ref=6912.4 asof=2026-12-07T15:30:00Z

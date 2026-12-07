@@ -1,0 +1,20 @@
+{
+  "otf": "1.0",
+  "strategy": "bull-put-spread",
+  "underlying": { "symbol": "SPX", "type": "index" },
+  "legs": [
+    {
+      "type": "option", "action": "sell", "ratio": 1,
+      "expiration": "2027-01-22", "strike": 6700, "right": "put",
+      "root": "SPXW", "occ": "SPXW  270122P06700000"
+    },
+    {
+      "type": "option", "action": "buy", "ratio": 1,
+      "expiration": "2027-01-22", "strike": 6650, "right": "put",
+      "root": "SPXW", "occ": "SPXW  270122P06650000"
+    }
+  ],
+  "entry": { "type": "limit", "price": 4.5, "effect": "credit", "worstPrice": 4.2, "underlyingMin": 6850 },
+  "exit": { "profitTarget": { "percent": 50 }, "stopLoss": { "amount": 9 }, "underlyingBelow": 6720 },
+  "reference": { "asOf": "2026-12-07T15:30:00Z", "underlyingPrice": 6912.4 }
+}

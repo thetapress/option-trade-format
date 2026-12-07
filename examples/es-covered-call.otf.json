@@ -1,0 +1,14 @@
+{
+  "otf": "1.0",
+  "strategy": "covered-call",
+  "underlying": { "symbol": "ES", "type": "future", "exchange": "CME" },
+  "legs": [
+    { "type": "future", "action": "buy", "ratio": 1, "contract": "2027-03", "multiplier": 50 },
+    {
+      "type": "option", "action": "sell", "ratio": 1,
+      "expiration": "2027-03-19", "strike": 7200, "right": "call",
+      "contract": "2027-03", "multiplier": 50
+    }
+  ],
+  "entry": { "type": "market" }
+}

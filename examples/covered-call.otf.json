@@ -1,0 +1,12 @@
+{
+  "otf": "1.0",
+  "strategy": "covered-call",
+  "underlying": { "symbol": "MSFT", "type": "equity" },
+  "legs": [
+    { "type": "stock", "action": "buy", "ratio": 100 },
+    { "type": "option", "action": "sell", "ratio": 1, "expiration": "2027-01-15", "strike": 500, "right": "call" }
+  ],
+  "entry": { "type": "limit", "price": 478.4, "effect": "debit", "tif": "day" },
+  "reference": { "asOf": "2026-12-07T15:30:00Z", "underlyingPrice": 484.9 },
+  "analytics": { "maxProfit": 2160, "maxLoss": 47840, "breakevens": [478.4] }
+}

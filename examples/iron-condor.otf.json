@@ -1,0 +1,63 @@
+{
+  "otf": "1.0",
+  "id": "2026-12-07-spy-ic-01",
+  "created": "2026-12-07T15:31:00Z",
+  "author": { "name": "Example Research", "url": "https://example.com/research" },
+  "strategy": "iron-condor",
+  "thesis": "Implied volatility is elevated ahead of year end and SPY has held a 590 to 610 range for three weeks. Collect premium outside the range.",
+  "currency": "USD",
+  "underlying": { "symbol": "SPY", "type": "equity" },
+  "quantity": 1,
+  "legs": [
+    {
+      "type": "option", "action": "sell", "ratio": 1,
+      "expiration": "2027-01-15", "strike": 610, "right": "call",
+      "occ": "SPY   270115C00610000",
+      "quote": { "bid": 1.6, "ask": 1.66, "iv": 0.142, "delta": 0.21 }
+    },
+    {
+      "type": "option", "action": "buy", "ratio": 1,
+      "expiration": "2027-01-15", "strike": 615, "right": "call",
+      "occ": "SPY   270115C00615000",
+      "quote": { "bid": 0.92, "ask": 0.96, "iv": 0.138, "delta": 0.13 }
+    },
+    {
+      "type": "option", "action": "sell", "ratio": 1,
+      "expiration": "2027-01-15", "strike": 590, "right": "put",
+      "occ": "SPY   270115P00590000",
+      "quote": { "bid": 1.5, "ask": 1.56, "iv": 0.171, "delta": -0.18 }
+    },
+    {
+      "type": "option", "action": "buy", "ratio": 1,
+      "expiration": "2027-01-15", "strike": 585, "right": "put",
+      "occ": "SPY   270115P00585000",
+      "quote": { "bid": 0.95, "ask": 0.99, "iv": 0.179, "delta": -0.12 }
+    }
+  ],
+  "entry": {
+    "type": "limit",
+    "price": 1.25,
+    "effect": "credit",
+    "worstPrice": 1.15,
+    "tif": "day",
+    "validUntil": "2026-12-08T21:00:00Z",
+    "underlyingMin": 595,
+    "underlyingMax": 605
+  },
+  "exit": {
+    "profitTarget": { "percent": 50 },
+    "stopLoss": { "percent": 200 },
+    "dte": 7,
+    "note": "Close the whole position; do not leg out."
+  },
+  "reference": { "asOf": "2026-12-07T15:30:00Z", "underlyingPrice": 600.12 },
+  "analytics": {
+    "maxProfit": 125,
+    "maxLoss": 375,
+    "breakevens": [588.75, 611.25],
+    "pop": 0.66,
+    "delta": -1.2,
+    "theta": 3.4,
+    "vega": -18.5
+  }
+}

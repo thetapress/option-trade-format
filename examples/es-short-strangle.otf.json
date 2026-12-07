@@ -1,0 +1,20 @@
+{
+  "otf": "1.0",
+  "strategy": "short-strangle",
+  "underlying": { "symbol": "ES", "type": "future", "exchange": "CME" },
+  "legs": [
+    {
+      "type": "option", "action": "sell", "ratio": 1,
+      "expiration": "2027-03-19", "strike": 7300, "right": "call",
+      "contract": "2027-03", "multiplier": 50
+    },
+    {
+      "type": "option", "action": "sell", "ratio": 1,
+      "expiration": "2027-03-19", "strike": 6500, "right": "put",
+      "contract": "2027-03", "multiplier": 50
+    }
+  ],
+  "entry": { "type": "limit", "price": 95, "effect": "credit", "tif": "gtc" },
+  "exit": { "profitTarget": { "percent": 50 }, "stopLoss": { "percent": 200 }, "dte": 21 },
+  "analytics": { "maxProfit": 4750, "maxLoss": "unlimited", "breakevens": [6405, 7395] }
+}

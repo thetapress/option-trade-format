@@ -1,0 +1,7 @@
+{
+  "otf": "1.0",
+  "underlying": { "symbol": "AAPL", "type": "equity" },
+  "legs": [
+    { "type": "option", "action": "buy", "ratio": 1, "expiration": "2027-01-15", "strike": 250, "right": "call" }
+  ]
+}

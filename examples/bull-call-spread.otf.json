@@ -1,0 +1,11 @@
+{
+  "otf": "1.0",
+  "strategy": "bull-call-spread",
+  "underlying": { "symbol": "SPY", "type": "equity" },
+  "quantity": 2,
+  "legs": [
+    { "type": "option", "action": "buy", "ratio": 1, "expiration": "2027-01-15", "strike": 600, "right": "call" },
+    { "type": "option", "action": "sell", "ratio": 1, "expiration": "2027-01-15", "strike": 610, "right": "call" }
+  ],
+  "entry": { "type": "limit", "price": 4.2, "effect": "debit", "tif": "day" }
+}
