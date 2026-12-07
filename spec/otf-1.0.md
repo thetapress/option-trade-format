@@ -21,6 +21,7 @@ Version 1.0 covers:
 - Index options such as SPX, NDX, RUT and VIX.
 - Share legs combined with options, as in a covered call.
 - Options on futures, and futures legs combined with those options.
+- Templates, where the expiration or the strikes are chosen at import time. The author gives a number of days to expiration, a delta, or an offset from another leg.
 - A suggested entry price, entry conditions, an exit plan, a market snapshot, and the author's rationale and analytics.
 
 ### 1.2 Out of scope
@@ -66,6 +67,7 @@ A trade document is a JSON object with these members:
 | `underlying` | object | yes | The underlying. See 4.1. |
 | `legs` | array | yes | One or more legs. See 4.2. |
 | `quantity` | integer ≥ 1 | no | Suggested number of units. See 4.3. |
+| `kind` | string | see 4.4 | `trade` or `template`. Default `trade`. |
 | `entry` | object | no | Suggested order and entry conditions. See 5.2. |
 | `exit` | object | no | Exit plan. See 5.3. |
 | `reference` | object | no | Market snapshot the suggestion was priced from. See 5.4. |
@@ -121,13 +123,17 @@ The order of the legs has no meaning.
 
 | Member | Type | Required | Meaning |
 |---|---|---|---|
-| `expiration` | date | yes | Expiration date of the option. |
-| `strike` | decimal > 0 | yes | Strike price. |
+| `expiration` | date | see text | Expiration date of the option. |
+| `expirationBy` | object | see text | A selector that chooses the expiration later. See 4.4. |
+| `strike` | decimal > 0 | see text | Strike price. |
+| `strikeBy` | object | see text | A selector that chooses the strike later. See 4.4. |
 | `right` | string | yes | `call` or `put`. |
 | `root` | symbol | no | Option root, also called the trading class. Defaults to the underlying symbol. |
 | `multiplier` | decimal > 0 | see text | Contract multiplier. |
 | `contract` | month | see text | Delivery month of the underlying futures contract. |
 | `occ` | string | no | The 21-character OCC option symbol. Informational. |
+
+Two pairs of members are alternatives. An option leg MUST have exactly one of `expiration` and `expirationBy`, and exactly one of `strike` and `strikeBy`. The first of each pair names a fixed value.
 
 The `multiplier` defaults to 100 for `equity` and `index` underlyings. Futures have no default, so the member is required when the underlying type is `future`.
 
@@ -173,6 +179,74 @@ One **unit** is one set of legs at their ratios. The `quantity` member is the su
 Ratios MUST be in lowest terms. That is, the ratios of a trade have no common divisor greater than 1. To suggest two iron condors, write ratios of 1 and a `quantity` of 2. Every trade then has exactly one representation.
 
 The `quantity` member is optional. When it is absent, the author makes no size suggestion, and the receiver or the user chooses the size.
+
+### 4.4 Templates and selectors
+
+Sometimes an author does not want to fix the contracts. "Sell the 16 delta put about 45 days out" names a rule, and the right contract depends on the day the trade is placed. A **selector** expresses such a rule. A document that contains any selector is a **template**.
+
+A template MUST set `kind` to `template`. A document with no selectors is a fixed trade. It MAY set `kind` to `trade`, which is also the default.
+
+#### Expiration selector
+
+The `expirationBy` object has one member:
+
+| Member | Type | Meaning |
+|---|---|---|
+| `dte` | integer ≥ 0 | Target number of calendar days to expiration. |
+
+#### Strike selectors
+
+The `strikeBy` object takes one of two shapes.
+
+A **delta selector** has one member:
+
+| Member | Type | Meaning |
+|---|---|---|
+| `delta` | decimal, above 0 and below 1 | Target delta as a fraction, without a sign. Write `0.16` for both a 16 delta call and a 16 delta put. |
+
+An **offset selector** has two members:
+
+| Member | Type | Meaning |
+|---|---|---|
+| `leg` | integer ≥ 1 | The number of the leg to start from. The first leg in `legs` is 1. |
+| `offset` | decimal | Price points to add to that leg's strike. It can be negative or zero. |
+
+The leg that an offset starts from MUST be a different leg, and MUST be an option. It can itself use a selector, but offsets MUST NOT form a loop.
+
+This template sells the put nearest 16 delta about 45 days out, and buys the put 5 points below it:
+
+```json
+{
+  "otf": "1.0",
+  "kind": "template",
+  "underlying": { "symbol": "SPY", "type": "equity" },
+  "legs": [
+    { "type": "option", "action": "sell", "ratio": 1, "right": "put",
+      "expirationBy": { "dte": 45 }, "strikeBy": { "delta": 0.16 } },
+    { "type": "option", "action": "buy", "ratio": 1, "right": "put",
+      "expirationBy": { "dte": 45 }, "strikeBy": { "leg": 1, "offset": -5 } }
+  ]
+}
+```
+
+A leg can mix fixed values and selectors. For example, it can name a fixed expiration and choose the strike by delta.
+
+A leg with a selector MUST NOT have `occ` or `quote`, because those describe one known contract.
+
+#### Resolving a template
+
+A receiver **resolves** a template into a fixed trade before it does anything else with it. It MUST take these steps in order:
+
+1. **Expirations.** For each `expirationBy`, look at the expirations listed for the leg's root. Choose the one whose number of calendar days from today is nearest `dte`. If two are equally near, choose the later one.
+2. **Delta strikes.** For each delta selector, look at the strikes listed for the leg's expiration, root and right. Choose the strike whose delta, ignoring its sign, is nearest the target. If two are equally near, choose the one further out of the money.
+3. **Offset strikes.** For each offset selector, take the resolved strike of the leg named by `leg` and add `offset`. That named leg is resolved first. The result MUST be a listed strike for the expiration of the leg being resolved. If it is not listed, stop and tell the user. Do not move to a nearby strike.
+4. **Replace.** Replace every selector with the `expiration` or `strike` it resolved to, and set `kind` to `trade`.
+
+"Today" is the current date at the listing exchange. For futures options, step 1 considers only options on the contract named by the leg's `contract` member.
+
+The result is an ordinary fixed trade, and it MUST pass the validation in section 6. One failure is worth naming: two legs can resolve to the same contract, which rule V6 forbids. After that, the receiver carries on with the steps in section 8.
+
+Results can differ. Delta depends on the pricing model, on the volatility input and on the moment of the quote, so two receivers can resolve the same template to different contracts. An author who needs every receiver to trade the same contracts MUST publish a fixed trade.
 
 ## 5. Prices, entry and exit
 
@@ -225,6 +299,8 @@ Rules for these members:
 - The `worstPrice` has the same effect as `price`. For a debit it MUST be at least `price`. For a credit it MUST be at most `price`. It MUST NOT appear when the effect is `even`.
 
 When `entry` is absent, the author suggests the structure only. The receiver prices the trade from live quotes.
+
+In a template the contracts are not yet known, so the author cannot know the market price. A limit `price` in a template is a threshold. For a credit it is the least the trade should pay, and for a debit it is the most the trade should cost.
 
 ### 5.3 Exit
 
@@ -309,8 +385,12 @@ A document is valid when it satisfies the JSON Schema and every rule below. The 
 | V12 | `underlyingMin` is not greater than `underlyingMax`. |
 | V13 | `validUntil` is later than `created` and later than `reference.asOf`. |
 | V14 | `exit.byDate` is not after the last option expiration. `underlyingBelow` is less than `underlyingAbove`. No target uses `percent` when the entry effect is `even`. |
+| V15 | `kind` is `template` when any leg has a selector, and is absent or `trade` when none does. |
+| V16 | A leg with a selector has no `occ` and no `quote`. An offset selector names an existing option leg other than itself, and offsets do not form a loop. |
 
-Two option legs name the same instrument when they agree on root, contract, expiration, strike and right.
+Two option legs name the same instrument when they agree on root, contract, expiration, strike and right. Legs with selectors are compared on their selectors, so two legs with the same root, right and selectors also break rule V6.
+
+In a template, some rules cannot be checked until the template is resolved. Rule V5 skips an expiration that is not fixed. Rule V14 skips the `byDate` check unless every expiration is fixed.
 
 An author MUST NOT publish an invalid document. A receiver MUST reject an invalid document and SHOULD tell the user which rule failed.
 
@@ -330,6 +410,14 @@ OTF1 SPY x2 -1 2027-01-15 610C +1 2027-01-15 615C -1 2027-01-15 590P +1 2027-01-
 
 This line means: two iron condors on SPY for a net credit of 1.25, as a day order. Take profit at 50% of the credit and stop out at a loss of 200% of the credit.
 
+A template looks like this:
+
+```
+OTF1 SPY -1 45dte 0.16dP +1 45dte L1-5P @0.8cr tp=50% sl=200% dte=21
+```
+
+This line means: on SPY, about 45 days out, sell the put nearest 16 delta and buy the put 5 points below it, for a credit of at least 0.80. Take profit at 50%, stop out at a loss of 200%, and close when 21 days remain.
+
 ### 7.2 Grammar
 
 Tokens are separated by one or more spaces. The grammar uses ABNF (RFC 5234).
@@ -344,7 +432,11 @@ quantity    = "x" pos-int
 leg         = side pos-int SP instrument *(SP leg-attr)
 side        = "+" / "-"                ; "+" buy, "-" sell
 instrument  = option / "STK" / future
-option      = date SP number right / occ-symbol
+option      = expiry SP strike right / occ-symbol
+expiry      = date / 1*DIGIT "dte"     ; fixed date, or days to expiration
+strike      = number                   ; fixed strike
+            / number "d"               ; delta, as a fraction
+            / "L" pos-int ("+" / "-") number   ; offset from a leg
 right       = "C" / "P"
 occ-symbol  = 1*6(ALPHA / DIGIT) 6DIGIT right 8DIGIT
 future      = "FUT" SP month
@@ -382,6 +474,9 @@ timestamp   = <RFC 3339 date-time with offset>
 | `+1`, `-2` | A leg with `action` of `buy` or `sell`, and its `ratio` |
 | `2027-01-15 610C` | An option leg: `expiration`, `strike`, `right` |
 | `SPY270115C00610000` | The same option leg, written as an OCC symbol. See 7.5. |
+| `45dte` in place of the date | `expirationBy` with a `dte` of 45 |
+| `0.16dP` | `strikeBy` with a `delta` of 0.16, and a `right` of `put` |
+| `L1-5P`, `L3+15C` | `strikeBy` with the `leg` and the `offset`, and the `right` |
 | `STK` | A stock leg |
 | `FUT 2027-03` | A future leg and its `contract` |
 | `root=`, `fut=`, `mult=` | `root`, `contract` and `multiplier` of the leg they follow |
@@ -397,6 +492,8 @@ timestamp   = <RFC 3339 date-time with offset>
 
 Further rules:
 
+- The compact form has no token for `kind`. A parser sets `kind` to `template` when any leg uses a selector, and leaves it out otherwise.
+- A delta is a fraction above 0 and below 1. A parser MUST reject `16dP` and SHOULD suggest `0.16dP`.
 - The attributes `worst`, `tif`, `until`, `undmin` and `undmax` require a price token.
 - The `ref` attribute requires `asof`.
 - An attribute MUST NOT appear twice.
@@ -409,7 +506,8 @@ A parser MUST accept letters in either case, and MUST accept the attributes afte
 
 A writer MUST produce the canonical form:
 
-- `OTF1`, symbols, `STK`, `FUT`, `C`, `P` and the `T` and `Z` of timestamps in uppercase. Attribute names, `x`, `db`, `cr`, `even`, `mkt`, `day` and `gtc` in lowercase.
+- `OTF1`, symbols, `STK`, `FUT`, `C`, `P`, the `L` of an offset and the `T` and `Z` of timestamps in uppercase. Attribute names, `x`, `dte`, the `d` of a delta, `db`, `cr`, `even`, `mkt`, `day` and `gtc` in lowercase.
+- An offset with its sign, and `+0` for an offset of zero.
 - One space between tokens, with no space at the start or end.
 - Legs in the order of the `legs` array.
 - Option legs as a date and a strike, such as `2027-01-15 610C`. A writer MUST NOT write OCC symbols.
@@ -450,12 +548,13 @@ A trade document is a suggestion. It becomes an order only when the user confirm
 A receiver that imports a trade MUST take these steps in order:
 
 1. **Validate.** Check the document against section 6. Reject it if it is invalid.
-2. **Resolve.** Find every leg in the broker's instrument list. Match options on root, expiration, strike and right, plus the contract month for futures options. If any leg cannot be found, stop and tell the user. Do not replace it with a nearby strike or date.
-3. **Check the multiplier.** Compare each resolved contract's multiplier with the document. If they differ, stop and tell the user. The contract has probably been adjusted since the author wrote the trade.
-4. **Reprice.** Fetch live quotes for every leg and for the underlying. Compute the current net price with the method in 5.1.
-5. **Check the entry conditions.** Compare the current time with `validUntil`, and the underlying price with `underlyingMin` and `underlyingMax`. If a condition fails, warn the user before going further.
-6. **Present.** Show the user the legs, the suggested price, the current net price and any warnings.
-7. **Confirm.** Send the order only after the user approves it.
+2. **Resolve selectors.** If the document is a template, turn it into a fixed trade as described in 4.4, and validate the result.
+3. **Find the contracts.** Find every leg in the broker's instrument list. Match options on root, expiration, strike and right, plus the contract month for futures options. If any leg cannot be found, stop and tell the user. Do not replace it with a nearby strike or date.
+4. **Check the multiplier.** Compare each resolved contract's multiplier with the document. If they differ, stop and tell the user. The contract has probably been adjusted since the author wrote the trade.
+5. **Reprice.** Fetch live quotes for every leg and for the underlying. Compute the current net price with the method in 5.1.
+6. **Check the entry conditions.** Compare the current time with `validUntil`, and the underlying price with `underlyingMin` and `underlyingMax`. If a condition fails, warn the user before going further.
+7. **Present.** Show the user the legs, the suggested price, the current net price and any warnings. For a template, show the contracts it resolved to.
+8. **Confirm.** Send the order only after the user approves it.
 
 A receiver MUST NOT send an order without the user's approval. A user may give an automated system standing approval. That decision belongs to the user, and the document cannot grant it.
 
@@ -526,3 +625,5 @@ The `examples` directory holds each trade in both forms. The `.otf.json` file is
 | `spx-put-credit-spread` | An index underlying with the `SPXW` root and OCC symbols. |
 | `es-short-strangle` | Options on futures with a contract month and multiplier. |
 | `es-covered-call` | A future leg and a market entry. |
+| `template-put-credit-spread` | A template: days to expiration, a delta strike and an offset strike. |
+| `template-iron-condor` | A template with a fixed expiration, two delta strikes and two offset wings. |

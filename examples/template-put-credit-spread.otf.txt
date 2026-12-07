@@ -1,0 +1,1 @@
+OTF1 SPY -1 45dte 0.16dP +1 45dte L1-5P @0.8cr tp=50% sl=200% dte=21

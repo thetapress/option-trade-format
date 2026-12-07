@@ -19,6 +19,9 @@ _LEG_START = re.compile(r"^([+-])([1-9][0-9]*)$")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _MONTH = re.compile(r"^\d{4}-\d{2}$")
 _STRIKE = re.compile(r"^(\d+(?:\.\d+)?)([CP])$")
+_DTE = re.compile(r"^(\d+)DTE$")
+_DELTA = re.compile(r"^(\d+(?:\.\d+)?)D([CP])$")
+_OFFSET = re.compile(r"^L([1-9]\d*)([+-])(\d+(?:\.\d+)?)([CP])$")
 _OCC = re.compile(r"^([A-Z0-9]{1,6})(\d{2})(\d{2})(\d{2})([CP])(\d{8})$")
 _PRICE = re.compile(r"^@(\d+(?:\.\d+)?)(DB|CR)$")
 _NUMBER = re.compile(r"^\d+(?:\.\d+)?$")
@@ -69,6 +72,8 @@ def core(doc: dict) -> dict:
     for member in _INFORMATIONAL_TOP:
         out.pop(member, None)
     out["otf"] = VERSION
+    if out.get("kind") == "trade":
+        del out["kind"]
     out["underlying"] = _strip_extensions(doc["underlying"])
     out["legs"] = [
         {k: v for k, v in _strip_extensions(leg).items() if k not in _INFORMATIONAL_LEG}
@@ -92,6 +97,23 @@ def _target(target: dict) -> str:
     return f"{_fmt(target['percent'])}%" if "percent" in target else _fmt(target["amount"])
 
 
+def _option_tokens(leg: dict) -> list:
+    right = leg["right"][0].upper()
+    if "expiration" in leg:
+        expiration = leg["expiration"]
+    else:
+        expiration = f"{leg['expirationBy']['dte']}dte"
+    if "strike" in leg:
+        strike = _fmt(leg["strike"]) + right
+    elif "delta" in leg["strikeBy"]:
+        strike = f"{_fmt(leg['strikeBy']['delta'])}d{right}"
+    else:
+        offset = Decimal(str(leg["strikeBy"]["offset"]))
+        sign = "-" if offset < 0 else "+"
+        strike = f"L{leg['strikeBy']['leg']}{sign}{_fmt(abs(offset))}{right}"
+    return [expiration, strike]
+
+
 def to_compact(doc: dict) -> str:
     """Render a valid OTF document as its canonical compact string."""
     underlying = doc["underlying"]
@@ -110,7 +132,7 @@ def to_compact(doc: dict) -> str:
         elif leg["type"] == "future":
             tokens += ["FUT", leg["contract"]]
         else:
-            tokens += [leg["expiration"], _fmt(leg["strike"]) + leg["right"][0].upper()]
+            tokens += _option_tokens(leg)
             if "root" in leg:
                 tokens.append(f"root={leg['root']}")
             if "contract" in leg:
@@ -219,13 +241,32 @@ def from_compact(text: str) -> dict:
             if not _MONTH.match(month):
                 raise CompactError(f"invalid contract month {month!r}")
             leg["contract"] = month
-        elif _DATE.match(head):
-            strike = _STRIKE.match(take("a strike such as 450C").upper())
-            if not strike:
-                raise CompactError(f"invalid strike {tokens[pos - 1]!r}; expected e.g. 450C or 97.5P")
-            leg["expiration"] = head
-            leg["strike"] = _num(strike.group(1), "strike")
-            leg["right"] = "call" if strike.group(2) == "C" else "put"
+        elif _DATE.match(head) or _DTE.match(head):
+            if dte := _DTE.match(head):
+                leg["expirationBy"] = {"dte": int(dte.group(1))}
+            else:
+                leg["expiration"] = head
+            token = take("a strike such as 450C").upper()
+            if strike := _STRIKE.match(token):
+                leg["strike"] = _num(strike.group(1), "strike")
+            elif strike := _DELTA.match(token):
+                delta = _num(strike.group(1), "delta")
+                if not 0 < delta < 1:
+                    raise CompactError(
+                        f"invalid delta in {tokens[pos - 1]!r}; write delta as a fraction, e.g. 0.16dP"
+                    )
+                leg["strikeBy"] = {"delta": delta}
+            elif strike := _OFFSET.match(token):
+                offset = _num(strike.group(3), "offset")
+                leg["strikeBy"] = {
+                    "leg": int(strike.group(1)),
+                    "offset": -offset if strike.group(2) == "-" and offset else offset,
+                }
+            else:
+                raise CompactError(
+                    f"invalid strike {tokens[pos - 1]!r}; expected e.g. 450C, 0.16dP or L1-5P"
+                )
+            leg["right"] = "call" if token[-1] == "C" else "put"
         elif occ := _OCC.match(head):
             # An OCC symbol with its padding spaces removed, e.g. SPY270115C00610000.
             if underlying["type"] == "future":
@@ -259,6 +300,8 @@ def from_compact(text: str) -> dict:
     if not legs:
         raise CompactError("expected at least one leg such as '+1 2027-01-15 450C'")
     doc["legs"] = legs
+    if any("expirationBy" in leg or "strikeBy" in leg for leg in legs):
+        doc["kind"] = "template"
 
     # Entry price.
     entry: dict = {}

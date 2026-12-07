@@ -1,7 +1,7 @@
 """Validate an OTF 1.0 trade document.
 
 Structural rules come from the JSON Schema. The semantic rules of
-specification section 6 (V1 to V14) are implemented here.
+specification section 6 (V1 to V16) are implemented here.
 """
 
 from __future__ import annotations
@@ -75,6 +75,26 @@ def occ_symbol(root: str, expiration: str, right: str, strike) -> str:
     return f"{root:<6}{yymmdd}{right[0].upper()}{thousandths:08d}"
 
 
+def has_selector(leg: dict) -> bool:
+    """True when a leg leaves its expiration or strike to be resolved later."""
+    return "expirationBy" in leg or "strikeBy" in leg
+
+
+def _expiration_key(leg: dict):
+    if "expiration" in leg:
+        return leg["expiration"]
+    return ("dte", leg["expirationBy"]["dte"])
+
+
+def _strike_key(leg: dict):
+    if "strike" in leg:
+        return _dec(leg["strike"])
+    by = leg["strikeBy"]
+    if "delta" in by:
+        return ("delta", _dec(by["delta"]))
+    return ("leg", by["leg"], _dec(by["offset"]))
+
+
 def _instrument_key(leg: dict, underlying_symbol: str):
     if leg["type"] == "stock":
         return ("stock",)
@@ -84,8 +104,8 @@ def _instrument_key(leg: dict, underlying_symbol: str):
         "option",
         leg.get("root", underlying_symbol),
         leg.get("contract"),
-        leg["expiration"],
-        _dec(leg["strike"]),
+        _expiration_key(leg),
+        _strike_key(leg),
         leg["right"],
     )
 
@@ -152,6 +172,8 @@ def _semantic_issues(doc: dict) -> list[Issue]:
     # V5: expirations are real calendar dates.
     expirations = []
     for i, leg in options:
+        if "expiration" not in leg:
+            continue
         try:
             expirations.append(date.fromisoformat(leg["expiration"]))
         except ValueError:
@@ -177,7 +199,7 @@ def _semantic_issues(doc: dict) -> list[Issue]:
 
     # V9: an OCC symbol agrees with the leg it is attached to.
     for i, leg in options:
-        if "occ" in leg and utype != "future":
+        if "occ" in leg and utype != "future" and not has_selector(leg):
             expected = occ_symbol(
                 leg.get("root", underlying["symbol"]),
                 leg["expiration"],
@@ -230,7 +252,8 @@ def _semantic_issues(doc: dict) -> list[Issue]:
         except ValueError:
             add("/exit/byDate", "V5", f"{exit_plan['byDate']!r} is not a calendar date")
         else:
-            if expirations and by_date > max(expirations):
+            all_fixed = all("expiration" in leg for _, leg in options)
+            if all_fixed and expirations and by_date > max(expirations):
                 add("/exit/byDate", "V14", "byDate is after the last option expiration")
     if entry.get("effect") == "even":
         for member in ("profitTarget", "stopLoss"):
@@ -239,5 +262,45 @@ def _semantic_issues(doc: dict) -> list[Issue]:
     if "underlyingAbove" in exit_plan and "underlyingBelow" in exit_plan:
         if _dec(exit_plan["underlyingBelow"]) >= _dec(exit_plan["underlyingAbove"]):
             add("/exit", "V14", "underlyingBelow must be less than underlyingAbove")
+
+    # V15: 'kind' says whether any leg uses a selector.
+    is_template = any(has_selector(leg) for _, leg in options)
+    kind = doc.get("kind", "trade")
+    if is_template and kind != "template":
+        add("/kind" if "kind" in doc else "", "V15", "a document with a selector must have kind 'template'")
+    if not is_template and kind == "template":
+        add("/kind", "V15", "kind 'template' requires at least one leg with a selector")
+
+    # V16: selector legs carry no instrument data, and offsets point at a usable leg.
+    for i, leg in options:
+        if not has_selector(leg):
+            continue
+        for member in ("occ", "quote"):
+            if member in leg:
+                add(f"/legs/{i}/{member}", "V16", f"a leg with a selector must not have {member!r}")
+
+    def anchor(i: int):
+        """Index of the leg that leg ``i`` takes its strike from, or None."""
+        by = legs[i].get("strikeBy", {}) if legs[i]["type"] == "option" else {}
+        return by["leg"] - 1 if "leg" in by else None
+
+    for i, _ in options:
+        ref = anchor(i)
+        if ref is None:
+            continue
+        path = f"/legs/{i}/strikeBy/leg"
+        if ref >= len(legs):
+            add(path, "V16", f"there is no leg {ref + 1}; the trade has {len(legs)}")
+        elif ref == i:
+            add(path, "V16", "a leg cannot take its strike from itself")
+        elif legs[ref]["type"] != "option":
+            add(path, "V16", f"leg {ref + 1} is not an option")
+        else:
+            seen_legs, cursor = {i}, ref
+            while cursor is not None and cursor < len(legs) and cursor not in seen_legs:
+                seen_legs.add(cursor)
+                cursor = anchor(cursor)
+            if cursor == i:
+                add(path, "V16", "strike offsets form a loop")
 
     return issues

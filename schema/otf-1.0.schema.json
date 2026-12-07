@@ -13,6 +13,10 @@
       "type": "string",
       "pattern": "^1\\.(0|[1-9][0-9]*)$"
     },
+    "kind": {
+      "description": "\"trade\" when every option leg names a fixed expiration and strike; \"template\" when any leg uses a selector. Default \"trade\".",
+      "enum": ["trade", "template"]
+    },
     "id": {
       "description": "Identifier assigned by the author. Unique within the author's namespace.",
       "type": "string",
@@ -122,15 +126,21 @@
     },
     "optionLeg": {
       "type": "object",
-      "required": ["type", "action", "ratio", "expiration", "strike", "right"],
+      "required": ["type", "action", "ratio", "right"],
       "additionalProperties": false,
       "patternProperties": { "^x-": true },
+      "allOf": [
+        { "oneOf": [{ "required": ["expiration"] }, { "required": ["expirationBy"] }] },
+        { "oneOf": [{ "required": ["strike"] }, { "required": ["strikeBy"] }] }
+      ],
       "properties": {
         "type": { "const": "option" },
         "action": { "enum": ["buy", "sell"] },
         "ratio": { "type": "integer", "minimum": 1 },
         "expiration": { "$ref": "#/$defs/date" },
+        "expirationBy": { "$ref": "#/$defs/expirationSelector" },
         "strike": { "$ref": "#/$defs/positive" },
+        "strikeBy": { "$ref": "#/$defs/strikeSelector" },
         "right": { "enum": ["call", "put"] },
         "root": {
           "description": "Option root (trading class). Defaults to the underlying symbol.",
@@ -148,6 +158,53 @@
         },
         "quote": { "$ref": "#/$defs/quote" }
       }
+    },
+    "expirationSelector": {
+      "description": "Chooses the expiration when the template is resolved.",
+      "type": "object",
+      "required": ["dte"],
+      "additionalProperties": false,
+      "properties": {
+        "dte": {
+          "description": "Target number of calendar days to expiration.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "strikeSelector": {
+      "description": "Chooses the strike when the template is resolved: by delta, or by an offset from the strike of another leg.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["delta"],
+          "additionalProperties": false,
+          "properties": {
+            "delta": {
+              "description": "Target absolute delta, as a fraction.",
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "exclusiveMaximum": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["leg", "offset"],
+          "additionalProperties": false,
+          "properties": {
+            "leg": {
+              "description": "Number of the leg whose strike is the starting point. The first leg is 1.",
+              "type": "integer",
+              "minimum": 1
+            },
+            "offset": {
+              "description": "Price points to add to that strike. May be negative or zero.",
+              "type": "number"
+            }
+          }
+        }
+      ]
     },
     "stockLeg": {
       "type": "object",

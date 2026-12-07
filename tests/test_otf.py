@@ -174,7 +174,112 @@ def test_v14_exit_inside_option_life():
     assert validate(trade(option(), entry=even, exit={"stopLoss": {"amount": 1}})) == []
 
 
+# ---- templates and selectors --------------------------------------------
+
+def selector_leg(action="sell", right="put", dte=45, expiration=None, **strike_by):
+    leg = {"type": "option", "action": action, "ratio": 1, "right": right, "strikeBy": strike_by}
+    if expiration:
+        leg["expiration"] = expiration
+    else:
+        leg["expirationBy"] = {"dte": dte}
+    return leg
+
+
+def template(*legs, **extra):
+    return trade(*legs, kind="template", **extra)
+
+
+def test_template_with_delta_offset_and_dte_is_valid():
+    doc = template(selector_leg(delta=0.16), selector_leg("buy", leg=1, offset=-5))
+    assert validate(doc) == []
+    fixed_strike = option("buy", 90, "put")
+    del fixed_strike["expiration"]
+    fixed_strike["expirationBy"] = {"dte": 0}
+    mixed = template(selector_leg(delta=0.3, expiration="2027-01-15"), fixed_strike)
+    assert validate(mixed) == []
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda leg: leg.update(strike=100),
+    lambda leg: leg.pop("strikeBy"),
+    lambda leg: leg.update(expiration="2027-01-15"),
+    lambda leg: leg.pop("expirationBy"),
+    lambda leg: leg.update(strikeBy={"delta": 0}),
+    lambda leg: leg.update(strikeBy={"delta": 1}),
+    lambda leg: leg.update(strikeBy={"delta": 16}),
+    lambda leg: leg.update(strikeBy={"delta": 0.16, "leg": 1, "offset": -5}),
+    lambda leg: leg.update(strikeBy={"leg": 1}),
+    lambda leg: leg.update(strikeBy={"leg": 0, "offset": 5}),
+    lambda leg: leg.update(strikeBy={}),
+    lambda leg: leg.update(expirationBy={"dte": -1}),
+    lambda leg: leg.update(expirationBy={"dte": 45.5}),
+    lambda leg: leg.update(expirationBy={"days": 45}),
+])
+def test_selector_schema_violations(mutate):
+    doc = template(selector_leg(delta=0.16))
+    mutate(doc["legs"][0])
+    assert rules(doc) == {"schema"}
+
+
+def test_unknown_kind_is_a_schema_violation():
+    assert rules(trade(option(), kind="idea")) == {"schema"}
+
+
+def test_v15_kind_matches_selectors():
+    assert rules(trade(selector_leg(delta=0.16))) == {"V15"}
+    assert rules(trade(selector_leg(delta=0.16), kind="trade")) == {"V15"}
+    assert rules(trade(option(), kind="template")) == {"V15"}
+    assert validate(trade(option(), kind="trade")) == []
+
+
+def test_v16_selector_legs_have_no_instrument_data():
+    for member, value in (("occ", "XYZ   270115P00100000"), ("quote", {"bid": 1})):
+        leg = selector_leg(delta=0.16, expiration="2027-01-15")
+        leg[member] = value
+        assert rules(template(leg)) == {"V16"}
+
+
+def test_v16_offset_references():
+    short = selector_leg(delta=0.16)
+    stock = {"type": "stock", "action": "buy", "ratio": 100}
+    assert rules(template(short, selector_leg("buy", leg=3, offset=-5))) == {"V16"}
+    assert rules(template(short, selector_leg("buy", leg=2, offset=-5))) == {"V16"}
+    assert rules(template(stock, selector_leg("sell", "call", leg=1, offset=5))) == {"V16"}
+    loop = template(selector_leg(leg=2, offset=5), selector_leg("buy", leg=1, offset=-5))
+    assert rules(loop) == {"V16"}
+    chain = template(short, selector_leg("buy", leg=1, offset=-5), selector_leg("buy", leg=2, offset=-5))
+    assert validate(chain) == []
+    assert validate(template(option("sell", 100, "put"), selector_leg("buy", leg=1, offset=-5))) == []
+
+
+def test_v6_identical_selectors_are_duplicates():
+    assert rules(template(selector_leg(delta=0.16), selector_leg("buy", delta=0.16))) == {"V6"}
+    assert validate(template(selector_leg(delta=0.16), selector_leg("buy", delta=0.1))) == []
+    assert validate(template(selector_leg(delta=0.16), selector_leg("sell", "call", delta=0.16))) == []
+
+
+def test_v14_exit_date_is_not_checked_against_unresolved_expirations():
+    doc = template(selector_leg(delta=0.16), exit={"byDate": "2030-01-01"})
+    assert validate(doc) == []
+
+
 # ---- compact form --------------------------------------------------------
+
+def test_compact_selectors():
+    doc = from_compact("otf1 spy -1 45DTE 0.16DP +1 45dte l1-5p -1 2027-01-15 0.3dc +1 2027-01-15 L3+0C mult=100")
+    assert doc["kind"] == "template"
+    assert [leg.get("expirationBy") for leg in doc["legs"]] == [{"dte": 45}, {"dte": 45}, None, None]
+    assert [leg["strikeBy"] for leg in doc["legs"]] == [
+        {"delta": 0.16}, {"leg": 1, "offset": -5}, {"delta": 0.3}, {"leg": 3, "offset": 0}]
+    assert to_compact(doc) == (
+        "OTF1 SPY -1 45dte 0.16dP +1 45dte L1-5P -1 2027-01-15 0.3dC +1 2027-01-15 L3+0C mult=100")
+
+
+def test_compact_fixed_trades_have_no_kind():
+    assert "kind" not in from_compact("OTF1 SPY +1 2027-01-15 600C")
+    assert core(trade(option(), kind="trade")) == core(trade(option()))
+
+
 
 def test_compact_is_case_insensitive_and_whitespace_tolerant():
     canonical = "OTF1 SPY -1 2027-01-22 610P root=SPYX +1 2027-01-22 600P root=SPYX @1.5cr tif=gtc"
@@ -239,6 +344,14 @@ def test_compact_occ_symbol_with_bad_date_fails_validation():
     "OTF1 SPY +1 2027-01-15 600C ref=600",
     "OTF1 SPY +1 2027-01-15 600C dte=1.5",
     "OTF1 /ES +1 FUT mult=50",
+    "OTF1 SPY -1 45dte 16dP",
+    "OTF1 SPY -1 45dte 0dP",
+    "OTF1 SPY -1 45dte 1.0dP",
+    "OTF1 SPY -1 45dte",
+    "OTF1 SPY -1 45 dte 0.16dP",
+    "OTF1 SPY -1 45dte 0.16dP +1 45dte L0-5P",
+    "OTF1 SPY -1 45dte 0.16dP +1 45dte L1*5P",
+    "OTF1 SPY -1 45dte 0.16dP +1 45dte L1-5",
 ])
 def test_compact_syntax_errors(text):
     with pytest.raises(CompactError):

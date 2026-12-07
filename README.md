@@ -1,6 +1,6 @@
 # Option Trade Format (OTF)
 
-OTF is an open format for sharing one complete suggested option trade. An author writes the trade once. Anyone can then import it into a broker platform, price it again against live quotes, and place the order.
+OTF is an open format for sharing one complete suggested option trade. An author writes the trade once. Anyone can then import it into a broker platform that supports the format, price it again against live quotes, and place the order.
 
 It covers single-leg and multi-leg strategies on US stocks, ETFs, indexes and futures, including share and futures legs.
 
@@ -86,13 +86,31 @@ Only the `legs` decide what is traded. The entry price and the analytics are the
 
 This trade is in the repository as `examples/qqq-iron-condor.otf.json` and `examples/qqq-iron-condor.otf.txt`.
 
+## Templates
+
+A trade does not have to fix its contracts. An author can give a number of days to expiration, a delta, or an offset from another leg, and the receiver chooses the contracts when the trade is imported:
+
+```
+OTF1 SPY -1 45dte 0.16dP +1 45dte L1-5P @0.8cr tp=50%
+```
+
+This says: on SPY, about 45 days out, sell the put nearest 16 delta and buy the put 5 points below it, for a credit of at least 0.80. Take profit at 50%.
+
+| Token | Meaning |
+|---|---|
+| `45dte` | The expiration nearest 45 days away. |
+| `0.16dP` | The put nearest 16 delta. Delta is written as a fraction. |
+| `L1-5P` | The put 5 points below the strike of leg 1. |
+
+Two receivers can pick different contracts from the same template, because delta depends on the pricing model and the moment of the quote. Use fixed strikes and dates when everyone must trade the same contracts.
+
 ## Contents
 
 | Path | What it is |
 |---|---|
 | `spec/otf-1.0.md` | The specification. Start here. |
 | `schema/otf-1.0.schema.json` | JSON Schema (draft 2020-12) for the JSON form. |
-| `examples/` | Ten trades, each as `.otf.json` and as compact `.otf.txt`. |
+| `examples/` | Twelve trades, each as `.otf.json` and as compact `.otf.txt`. |
 | `otf/` | Reference validator and converter in Python. |
 | `tests/` | Tests for the reference implementation and the examples. |
 
@@ -131,6 +149,7 @@ text = to_compact(doc)
 - **The legs are the only authority.** Strategy names, OCC symbols, quotes and analytics are informational. A receiver never uses them to choose what to trade.
 - **Prices are never negative.** A net price always comes with an effect of `debit`, `credit` or `even`, so a sign error cannot turn a credit into a debit.
 - **One representation for each trade.** Ratios are in lowest terms and the compact form has a canonical spelling, so two copies of a trade can be compared as text.
+- **Templates are labeled.** A document that leaves a strike or expiration to the receiver has a `kind` of `template`, so it is never mistaken for a fixed trade.
 - **A trade is a suggestion.** The specification requires a receiver to price the trade again from live data and to get the user's approval before sending an order.
 
 ## Status

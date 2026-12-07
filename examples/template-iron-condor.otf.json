@@ -1,0 +1,26 @@
+{
+  "otf": "1.0",
+  "kind": "template",
+  "strategy": "iron-condor",
+  "underlying": { "symbol": "QQQ", "type": "equity" },
+  "legs": [
+    {
+      "type": "option", "action": "sell", "ratio": 1, "right": "put",
+      "expiration": "2027-01-15", "strikeBy": { "delta": 0.2 }
+    },
+    {
+      "type": "option", "action": "buy", "ratio": 1, "right": "put",
+      "expiration": "2027-01-15", "strikeBy": { "leg": 1, "offset": -15 }
+    },
+    {
+      "type": "option", "action": "sell", "ratio": 1, "right": "call",
+      "expiration": "2027-01-15", "strikeBy": { "delta": 0.2 }
+    },
+    {
+      "type": "option", "action": "buy", "ratio": 1, "right": "call",
+      "expiration": "2027-01-15", "strikeBy": { "leg": 3, "offset": 15 }
+    }
+  ],
+  "entry": { "type": "limit", "price": 5, "effect": "credit", "tif": "day" },
+  "exit": { "profitTarget": { "percent": 75 } }
+}

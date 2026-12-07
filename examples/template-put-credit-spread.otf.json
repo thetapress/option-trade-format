@@ -1,0 +1,19 @@
+{
+  "otf": "1.0",
+  "kind": "template",
+  "strategy": "bull-put-spread",
+  "thesis": "Sell the 16 delta put about 45 days out and buy the put 5 points lower. Skip the trade if it pays less than 0.80.",
+  "underlying": { "symbol": "SPY", "type": "equity" },
+  "legs": [
+    {
+      "type": "option", "action": "sell", "ratio": 1, "right": "put",
+      "expirationBy": { "dte": 45 }, "strikeBy": { "delta": 0.16 }
+    },
+    {
+      "type": "option", "action": "buy", "ratio": 1, "right": "put",
+      "expirationBy": { "dte": 45 }, "strikeBy": { "leg": 1, "offset": -5 }
+    }
+  ],
+  "entry": { "type": "limit", "price": 0.8, "effect": "credit" },
+  "exit": { "profitTarget": { "percent": 50 }, "stopLoss": { "percent": 200 }, "dte": 21 }
+}
