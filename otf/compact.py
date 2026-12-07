@@ -19,6 +19,7 @@ _LEG_START = re.compile(r"^([+-])([1-9][0-9]*)$")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _MONTH = re.compile(r"^\d{4}-\d{2}$")
 _STRIKE = re.compile(r"^(\d+(?:\.\d+)?)([CP])$")
+_OCC = re.compile(r"^([A-Z0-9]{1,6})(\d{2})(\d{2})(\d{2})([CP])(\d{8})$")
 _PRICE = re.compile(r"^@(\d+(?:\.\d+)?)(DB|CR)$")
 _NUMBER = re.compile(r"^\d+(?:\.\d+)?$")
 
@@ -208,6 +209,7 @@ def from_compact(text: str) -> dict:
             "action": "buy" if match.group(1) == "+" else "sell",
             "ratio": int(match.group(2)),
         }
+        from_occ = False
         head = take("a leg instrument").upper()
         if head == "STK":
             leg["type"] = "stock"
@@ -224,11 +226,24 @@ def from_compact(text: str) -> dict:
             leg["expiration"] = head
             leg["strike"] = _num(strike.group(1), "strike")
             leg["right"] = "call" if strike.group(2) == "C" else "put"
+        elif occ := _OCC.match(head):
+            # An OCC symbol with its padding spaces removed, e.g. SPY270115C00610000.
+            if underlying["type"] == "future":
+                raise CompactError(f"OCC symbol {tokens[pos - 1]!r} is not allowed for futures options")
+            root, yy, mm, dd, right, thousandths = occ.groups()
+            leg["expiration"] = f"20{yy}-{mm}-{dd}"
+            leg["strike"] = _num(_fmt(Decimal(thousandths) / 1000), "strike")
+            leg["right"] = "call" if right == "C" else "put"
+            if root != symbol:
+                leg["root"] = root
+            from_occ = True
         else:
             raise CompactError(f"invalid leg instrument {tokens[pos - 1]!r}")
 
         while pos < len(tokens) and "=" in tokens[pos]:
             key, value = _split_attr(tokens[pos])
+            if key == "root" and from_occ:
+                raise CompactError("'root' is not allowed after an OCC symbol, which already names the root")
             if key == "root" and leg["type"] == "option":
                 leg["root"] = value.upper()
             elif key == "fut" and leg["type"] == "option":

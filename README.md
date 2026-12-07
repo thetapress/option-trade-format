@@ -28,6 +28,8 @@ The JSON form is for systems, and can also carry the rationale, quotes and analy
 
 Both say: buy two SPY 600/610 call spreads expiring 2027-01-15 for a net debit of 4.20, as a day order.
 
+A compact leg can also be an OCC symbol copied from a broker platform, such as `+1 SPY270115C00600000`.
+
 ## Contents
 
 | Path | What it is |

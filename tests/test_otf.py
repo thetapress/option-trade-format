@@ -193,8 +193,35 @@ def test_compact_numbers_are_canonical():
     assert to_compact(doc) == "OTF1 SPY +1 2027-01-15 600.5C @2.1db"
 
 
+def test_compact_accepts_occ_symbols():
+    doc = from_compact("OTF1 SPY -1 SPY270115C00610000 +1 spy270115c00612500 @1cr")
+    assert doc["legs"] == [option("sell", 610), option("buy", 612.5)]
+    assert validate(doc) == []
+    assert to_compact(doc) == "OTF1 SPY -1 2027-01-15 610C +1 2027-01-15 612.5C @1cr"
+
+
+def test_compact_occ_symbol_sets_root_when_it_differs():
+    doc = from_compact("OTF1 ^SPX -1 SPXW270122P06700000 +1 SPXW270122P06650000 mult=100")
+    assert [leg["root"] for leg in doc["legs"]] == ["SPXW", "SPXW"]
+    assert doc["legs"][1]["multiplier"] == 100
+    assert to_compact(doc).startswith("OTF1 ^SPX -1 2027-01-22 6700P root=SPXW +1 ")
+    adjusted = from_compact("OTF1 XYZ +1 XYZ1270115C00100000 mult=50")
+    assert adjusted["legs"][0]["root"] == "XYZ1"
+    assert adjusted["legs"][0]["expiration"] == "2027-01-15"
+    assert validate(adjusted) == []
+
+
+def test_compact_occ_symbol_with_bad_date_fails_validation():
+    assert rules(from_compact("OTF1 SPY +1 SPY271315C00610000")) == {"schema"}
+    assert rules(from_compact("OTF1 SPY +1 SPY270230C00610000")) == {"V5"}
+
+
 @pytest.mark.parametrize("text", [
     "",
+    "OTF1 /ES +1 ES270319C07200000 fut=2027-03 mult=50",
+    "OTF1 SPY +1 SPY270115C00610000 root=SPY",
+    "OTF1 SPY +1 SPY270115C0061000",
+    "OTF1 SPY +1 SPY 270115C00610000",
     "SPY +1 2027-01-15 600C",
     "OTF2 SPY +1 2027-01-15 600C",
     "OTF1 SPY",

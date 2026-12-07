@@ -344,8 +344,9 @@ quantity    = "x" pos-int
 leg         = side pos-int SP instrument *(SP leg-attr)
 side        = "+" / "-"                ; "+" buy, "-" sell
 instrument  = option / "STK" / future
-option      = date SP number right
+option      = date SP number right / occ-symbol
 right       = "C" / "P"
+occ-symbol  = 1*6(ALPHA / DIGIT) 6DIGIT right 8DIGIT
 future      = "FUT" SP month
 leg-attr    = "root=" symbol / "fut=" month / "mult=" number
 
@@ -380,6 +381,7 @@ timestamp   = <RFC 3339 date-time with offset>
 | `x2` | `quantity` |
 | `+1`, `-2` | A leg with `action` of `buy` or `sell`, and its `ratio` |
 | `2027-01-15 610C` | An option leg: `expiration`, `strike`, `right` |
+| `SPY270115C00610000` | The same option leg, written as an OCC symbol. See 7.5. |
 | `STK` | A stock leg |
 | `FUT 2027-03` | A future leg and its `contract` |
 | `root=`, `fut=`, `mult=` | `root`, `contract` and `multiplier` of the leg they follow |
@@ -410,9 +412,36 @@ A writer MUST produce the canonical form:
 - `OTF1`, symbols, `STK`, `FUT`, `C`, `P` and the `T` and `Z` of timestamps in uppercase. Attribute names, `x`, `db`, `cr`, `even`, `mkt`, `day` and `gtc` in lowercase.
 - One space between tokens, with no space at the start or end.
 - Legs in the order of the `legs` array.
+- Option legs as a date and a strike, such as `2027-01-15 610C`. A writer MUST NOT write OCC symbols.
 - Leg attributes in the order `root`, `fut`, `mult`. Only attributes present in the JSON document are written.
 - Trade attributes in the order they appear in the `attr` rule of the grammar.
 - Numbers with no trailing zeros after the decimal point, and no decimal point for whole numbers. Write `4.2` and `610`, not `4.20` and `610.0`.
+
+### 7.5 OCC symbols as legs
+
+People often copy an option symbol straight from a broker platform. A parser MUST therefore accept an OCC symbol in place of the date and strike of an option leg. These two legs are the same:
+
+```
+-1 2027-01-15 610C
+-1 SPY270115C00610000
+```
+
+The symbol is written with its padding spaces removed, because spaces separate tokens. It has four parts, as described in 4.2:
+
+1. The root, 1 to 6 letters or digits.
+2. The expiration as `YYMMDD`. The year is in the range 2000 to 2099.
+3. `C` or `P`.
+4. The strike multiplied by 1000, as 8 digits.
+
+The parser converts the symbol to `expiration`, `strike` and `right`. It sets `root` only when the root in the symbol differs from the underlying symbol. It does not set the `occ` member.
+
+Further rules:
+
+- The underlying still comes first. `OTF1 SPY +1 SPY270115C00610000` is correct.
+- An OCC symbol MUST NOT be used when the underlying type is `future`.
+- The `root` attribute MUST NOT follow an OCC symbol. The `mult` attribute MAY follow it.
+
+Some stock tickers contain a dot, but option roots never do. For example, options on `BRK.B` use the root `BRKB`. The parser handles this through the rule above, because the root differs from the underlying symbol and so is kept.
 
 ## 8. Receiver behavior
 
