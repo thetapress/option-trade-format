@@ -127,6 +127,7 @@ Two receivers can pick different contracts from the same template, because delta
 | `examples/` | Twelve trades, each as `.otf.json` and as compact `.otf.txt`. |
 | `otf/` | Reference validator and converter in Python. |
 | `tests/` | Tests for the reference implementation and the examples. |
+| `viewer/` | A single-file viewer that draws one trade, and its tests. |
 | `AGENTS.md` | A guide for AI agents that add OTF support to a product. |
 
 ## Reference tool
@@ -157,6 +158,40 @@ from otf import validate, to_compact, from_compact
 doc = from_compact("OTF1 SPY +1 2027-01-15 600C @9.8db")
 issues = validate(doc)   # an empty list means the document is valid
 text = to_compact(doc)
+```
+
+## Viewer
+
+The viewer is a single file: `viewer/index.html`. It uses plain HTML, CSS and JavaScript, with no build step and no packages to install. Open the file from disk and it works. It also works from a USB stick, or from any web server you choose. The page loads nothing from the network and sends your trade nowhere.
+
+```bash
+open viewer/index.html      # macOS
+xdg-open viewer/index.html  # Linux
+```
+
+The page is not hosted anywhere yet. Copy the file, or serve it yourself.
+
+### What it shows
+
+Paste a trade into the box, drop a `.otf.json` or `.otf.txt` file on the page, or press one of the three example buttons. The viewer reads the trade and then draws two things:
+
+- The payoff at expiration, with the strikes, the reference price, the exit levels and any exit target. The chart's description names the maximum profit, the maximum loss and the break-even prices. The entry price is shown in the details panel.
+- The details: every leg, the entry, the exit plan, and the reference price with the time it was taken.
+
+Press **Copy link** to share a trade. The trade goes after the `#` in the address, so the link opens the same trade on any copy of the file.
+
+### What it does not do
+
+- **It is not a validator.** The viewer reads what it can and reports the rest. `python -m otf validate` is the authority on whether a trade follows the specification.
+- **It shows the author's snapshot.** It never asks for live prices, so the chart can differ from your broker's chart.
+- **It draws the payoff at expiration only.** There is no curve over time.
+- **A calendar spread and a template get no curve.** A calendar spread holds legs with two expirations. A template picks its contracts when the trade is imported. The viewer shows both as details.
+- **It never places an order.**
+
+The viewer is tested with Node's own test runner. Node 22 or later is enough:
+
+```bash
+node --test viewer/tests/*.test.mjs
 ```
 
 ## Implementing OTF with an AI agent

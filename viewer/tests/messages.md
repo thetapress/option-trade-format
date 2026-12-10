@@ -1,0 +1,105 @@
+- This does not look like an OTF trade. A trade starts with OTF1, or it is JSON that starts with a curly brace.
+- An OTF trade starts with OTF1, then the underlying. Example: OTF1 SPY +1 2027-01-15 600C.
+- The underlying 565X is not valid. Use 1 to 10 letters, digits or dots, like SPY or BRK.B.
+- The trade text ended too soon. It is missing strike.
+- strike is not a valid number. Found 565X. Use digits only, like 450 or 4.25.
+- strike is not a whole number. Found 565X.
+- The delta 565X is not valid. Write a delta as a fraction between 0 and 1, like 0.16dP.
+- The strike 565X is not valid. Use a form like 450C, 0.16dP or L1-5P.
+- The leg instrument 565X is not valid. A leg starts with + or - and a count, like +1, then a date and strike such as 2027-01-15 600C.
+- The contract month 565X is not valid. Write it like 2027-03.
+- The symbol 565X is a listed option symbol. An option on a future needs a date and strike instead.
+- Do not add root= after the symbol 565X. That symbol already names the root.
+- The trade has no legs. Add at least one leg, like +1 2027-01-15 600C.
+- The price 565X is not valid. Use @1.25db, @1.25cr, @even or @mkt.
+- The attribute 565X is not valid. Write attributes as key=value, like tif=day.
+- The attribute tp appears twice. Each attribute can appear only once.
+- The attribute tp needs a price before it. Add a price such as @1.25db.
+- The reference price tp needs an asof time. Add asof with the time of the quote.
+- The attribute tp belongs to a leg. Move it so it sits directly after that leg.
+- The attribute tp is not known. This viewer has no such attribute.
+- This text is not valid JSON. It says 'Unexpected token }'.
+- The JSON text must describe one trade as an object with members.
+- The otf member must say version 1. Found 2.0. Only version 1 trades are supported.
+- The underlying needs a symbol, like SPY, and a type of equity, index or future.
+- The trade needs a legs array with at least one leg.
+- Each leg needs a type of option, stock or future.
+- Each leg needs an action of buy or sell.
+- Each leg needs a ratio, which is a whole number above zero.
+- An option leg needs a right, an expiration or expirationBy, and a strike or strikeBy.
+- This trade picks its dates or strikes when it is priced, so there is no payoff curve yet.
+- The legs expire on different dates. The chart needs every leg to expire on the same date.
+- Payoff at expiration: 565X
+- The most this trade can make is 2.0.
+- The most this trade can lose is 2.0.
+- The trade can make an unlimited profit.
+- The trade can lose an unlimited amount.
+- Break even prices: 565X.
+- The entry applies between 565X and 2.0.
+- The entry applies at 565X or above.
+- The entry applies at 565X or below.
+- There is no payoff curve to show.
+- The chart shows the value at expiration only.
+- Entry price unknown
+- spot 565X
+- Target 2.0
+- Stop 2.0
+- Exit above
+- Exit below
+- Max profit
+- Max loss
+- Unlimited
+- Action
+- Ratio
+- Expiration
+- Strike
+- Right
+- Buy
+- Sell
+- Call
+- Put
+- shares
+- 565X days out
+- 565X delta
+- 565X above leg 2.0
+- 565X below leg 2.0
+- Quantity
+- Entry
+- Price
+- Market order
+- debit
+- credit
+- even
+- Time in force
+- Worst price
+- Valid until
+- Underlying range
+- 2.0 to 565X
+- At least 2.0
+- At most 2.0
+- Exit plan
+- Take profit at 565X percent of the entry price.
+- Take profit at 2.0.
+- Stop loss at 565X percent of the entry price.
+- Stop loss at 2.0.
+- Exit when the underlying is above 2.0.
+- Exit when the underlying is below 2.0.
+- Exit by 565X.
+- Exit at 2.0 days to expiration.
+- No exit plan.
+- Outcome
+- Break even prices
+- Reference price
+- As of
+- About
+- Strategy
+- Author
+- Thesis
+- This text is too long. A trade is short. Keep it under 64 KB.
+- This file is too big. Keep trade files under 64 KB.
+- The file could not be read. Try opening it again.
+- The link is damaged. Ask for a new link.
+- Something went wrong. Try the trade again.
+- Paste a trade, drop a file, or pick an example.
+- The link is copied.
+- Copy the link from the address bar.

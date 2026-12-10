@@ -1,3 +1,14 @@
 ETFs
 thinkorswim
 OptionStrat
+C.
+B.
+X.
+P.
+dP
+cr
+mkt
+tif
+tp
+otf
+OTF

@@ -1,0 +1,1462 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OTF Trade Viewer</title>
+<style>
+:root {
+  --otf-bg: #ffffff;
+  --otf-fg: #24292f;
+  --otf-panel: #f6f8fa;
+  --otf-border: #d0d7de;
+  --otf-profit: #1a7f37;
+  --otf-loss: #cf222e;
+  --otf-curve: #54aeff;
+  --otf-spot: #8250df;
+  --otf-muted: #57606a;
+  --otf-text: #24292f;
+  --otf-zero: #57606a;
+  --otf-reference: #0969da;
+  --otf-focus: #0969da;
+  --otf-error-bg: #ffebe9;
+  --otf-error-fg: #a40e26;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --otf-bg: #0d1117;
+    --otf-fg: #e6edf3;
+    --otf-panel: #161b22;
+    --otf-border: #30363d;
+    --otf-profit: #3fb950;
+    --otf-loss: #f85149;
+    --otf-curve: #79c0ff;
+    --otf-spot: #d2a8ff;
+    --otf-muted: #9198a1;
+    --otf-text: #e6edf3;
+    --otf-zero: #9198a1;
+    --otf-reference: #58a6ff;
+    --otf-focus: #58a6ff;
+    --otf-error-bg: #490202;
+    --otf-error-fg: #ffa198;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--otf-bg);
+  color: var(--otf-fg);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+#app { max-width: 1100px; margin: 0 auto; padding: 4px 16px 48px; }
+h1 { font-size: 1.4rem; margin: 16px 0 4px; }
+.tagline { margin: 0 0 8px; color: var(--otf-muted); }
+.panel {
+  background: var(--otf-panel);
+  border: 1px solid var(--otf-border);
+  border-radius: 8px;
+  padding: 16px;
+  margin: 16px 0;
+}
+.panel h2 { font-size: 1.1rem; margin: 0 0 10px; }
+label { display: block; font-weight: 600; margin-bottom: 6px; }
+textarea {
+  width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.95rem;
+  padding: 8px;
+  border: 1px solid var(--otf-border);
+  border-radius: 6px;
+  background: var(--otf-bg);
+  color: var(--otf-fg);
+  resize: vertical;
+}
+.controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+button {
+  font: inherit;
+  padding: 6px 12px;
+  border: 1px solid var(--otf-border);
+  border-radius: 6px;
+  background: var(--otf-bg);
+  color: var(--otf-fg);
+  cursor: pointer;
+}
+button:hover { border-color: var(--otf-reference); }
+:focus-visible { outline: 3px solid var(--otf-focus); outline-offset: 2px; }
+.file-row { margin: 12px 0 0; }
+.file-row label { display: inline; }
+.hint { font-size: 0.9rem; color: var(--otf-muted); margin: 8px 0 0; }
+#otf-error {
+  background: var(--otf-error-bg);
+  color: var(--otf-error-fg);
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-top: 12px;
+}
+#otf-status { min-height: 1.2em; font-size: 0.9rem; margin: 8px 0 0; }
+#otf-chart svg { display: block; width: 100%; height: auto; }
+.note { font-size: 0.9rem; color: var(--otf-muted); margin: 10px 0 0; }
+#otf-details table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+#otf-details th, #otf-details td { text-align: left; padding: 4px 8px 4px 0; border-bottom: 1px solid var(--otf-border); }
+#otf-details h3 { font-size: 1rem; margin: 16px 0 6px; }
+#otf-details dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 6px 0; font-size: 0.95rem; }
+#otf-details dt { font-weight: 600; }
+#otf-details dd { margin: 0; overflow-wrap: anywhere; }
+#otf-details p { margin: 4px 0; }
+@media (min-width: 900px) {
+  #otf-details { columns: 2; column-gap: 40px; }
+  #otf-details > * { break-inside: avoid; }
+  #otf-details h3 { break-after: avoid; }
+}
+</style>
+</head>
+<body>
+<main id="app">
+<h1>OTF Trade Viewer</h1>
+<p class="tagline">Read one Option Trade Format trade and see its payoff at expiration.</p>
+
+<section class="panel" aria-labelledby="h-input">
+  <h2 id="h-input">Your trade</h2>
+  <label for="otf-input">Paste a trade, or type it here. A trade is a line that starts with OTF1, or JSON.</label>
+  <textarea id="otf-input" rows="5" spellcheck="false" placeholder="OTF1 SPY +1 2027-01-15 600C @1.2cr"></textarea>
+  <div class="controls">
+    <button type="button" data-example="OTF1 SPY x1 -1 2027-01-15 610C +1 2027-01-15 615C -1 2027-01-15 590P +1 2027-01-15 585P @1.25cr worst=1.15 tif=day until=2026-12-08T21:00:00Z undmin=595 undmax=605 tp=50% sl=200% dte=7 ref=600.12 asof=2026-12-07T15:30:00Z ccy=USD">Iron condor</button>
+    <button type="button" data-example="OTF1 MSFT +100 STK -1 2027-01-15 500C @478.4db tif=day ref=484.9 asof=2026-12-07T15:30:00Z">Covered call</button>
+    <button type="button" data-example="OTF1 SPY -1 45dte 0.16dP +1 45dte L1-5P @0.8cr tp=50% sl=200% dte=21">Template</button>
+    <button type="button" id="otf-copy">Copy link</button>
+  </div>
+  <p class="file-row"><label for="otf-file">Or open a trade file:</label> <input type="file" id="otf-file" accept=".otf.json,.otf,.json,.txt"></p>
+  <p class="hint">Drop a file anywhere on this page to open it.</p>
+  <div id="otf-error" role="alert" hidden></div>
+  <p id="otf-status" role="status"></p>
+</section>
+
+<section class="panel" aria-labelledby="h-chart">
+  <h2 id="h-chart">Payoff</h2>
+  <div id="otf-chart"></div>
+  <p class="note">Shows the author's snapshot at expiration. Not live prices. Not advice.</p>
+</section>
+<section class="panel" aria-labelledby="h-details">
+  <h2 id="h-details">Details</h2>
+  <div id="otf-details">Paste a trade, drop a file, or pick an example.</div>
+</section>
+</main>
+<script id="otf-core">
+var OTF = (function () {
+  "use strict";
+
+  var messages = {
+    notATrade: "This does not look like an OTF trade. A trade starts with OTF1, or it is JSON that starts with a curly brace.",
+    header: "An OTF trade starts with OTF1, then the underlying. Example: OTF1 SPY +1 2027-01-15 600C.",
+    badUnderlying: "The underlying {token} is not valid. Use 1 to 10 letters, digits or dots, like SPY or BRK.B.",
+    endedEarly: "The trade text ended too soon. It is missing {what}.",
+    badNumber: "{what} is not a valid number. Found {token}. Use digits only, like 450 or 4.25.",
+    badWholeNumber: "{what} is not a whole number. Found {token}.",
+    badDelta: "The delta {token} is not valid. Write a delta as a fraction between 0 and 1, like 0.16dP.",
+    badStrike: "The strike {token} is not valid. Use a form like 450C, 0.16dP or L1-5P.",
+    badLeg: "The leg instrument {token} is not valid. A leg starts with + or - and a count, like +1, then a date and strike such as 2027-01-15 600C.",
+    badMonth: "The contract month {token} is not valid. Write it like 2027-03.",
+    occForFuture: "The symbol {token} is a listed option symbol. An option on a future needs a date and strike instead.",
+    rootAfterOcc: "Do not add root= after the symbol {token}. That symbol already names the root.",
+    noLegs: "The trade has no legs. Add at least one leg, like +1 2027-01-15 600C.",
+    badPrice: "The price {token} is not valid. Use @1.25db, @1.25cr, @even or @mkt.",
+    badAttr: "The attribute {token} is not valid. Write attributes as key=value, like tif=day.",
+    repeatedAttr: "The attribute {key} appears twice. Each attribute can appear only once.",
+    attrNeedsPrice: "The attribute {key} needs a price before it. Add a price such as @1.25db.",
+    refNeedsAsof: "The reference price {key} needs an asof time. Add asof with the time of the quote.",
+    legAttrMisplaced: "The attribute {key} belongs to a leg. Move it so it sits directly after that leg.",
+    unknownAttr: "The attribute {key} is not known. This viewer has no such attribute.",
+    badJson: "This text is not valid JSON. {reason}",
+    jsonNotObject: "The JSON text must describe one trade as an object with members.",
+    jsonBadVersion: "The otf member must say version 1. Found {value}. Only version 1 trades are supported.",
+    jsonBadUnderlying: "The underlying needs a symbol, like SPY, and a type of equity, index or future.",
+    jsonBadLegs: "The trade needs a legs array with at least one leg.",
+    jsonBadLegType: "Each leg needs a type of option, stock or future.",
+    jsonBadLegAction: "Each leg needs an action of buy or sell.",
+    jsonBadRatio: "Each leg needs a ratio, which is a whole number above zero.",
+    jsonBadOptionLeg: "An option leg needs a right, an expiration or expirationBy, and a strike or strikeBy.",
+    payoffTemplate: "This trade picks its dates or strikes when it is priced, so there is no payoff curve yet.",
+    payoffExpiries: "The legs expire on different dates. The chart needs every leg to expire on the same date.",
+    chartTitle: "Payoff at expiration: {token}",
+    chartDescProfit: "The most this trade can make is {value}.",
+    chartDescLoss: "The most this trade can lose is {value}.",
+    chartDescUnlimitedProfit: "The trade can make an unlimited profit.",
+    chartDescUnlimitedLoss: "The trade can lose an unlimited amount.",
+    chartDescBreakevens: "Break even prices: {token}.",
+    chartDescEntryRange: "The entry applies between {token} and {value}.",
+    chartDescEntryRangeMin: "The entry applies at {token} or above.",
+    chartDescEntryRangeMax: "The entry applies at {token} or below.",
+    chartDescNoCurve: "There is no payoff curve to show.",
+    chartDescValueOnly: "The chart shows the value at expiration only.",
+    chartEntryUnknown: "Entry price unknown",
+    chartSpot: "spot {token}",
+    chartTarget: "Target {value}",
+    chartStop: "Stop {value}",
+    chartExitAbove: "Exit above",
+    chartExitBelow: "Exit below",
+    chartMaxProfit: "Max profit",
+    chartMaxLoss: "Max loss",
+    chartUnlimited: "Unlimited",
+    detAction: "Action",
+    detRatio: "Ratio",
+    detExpiration: "Expiration",
+    detStrike: "Strike",
+    detRight: "Right",
+    detBuy: "Buy",
+    detSell: "Sell",
+    detCall: "Call",
+    detPut: "Put",
+    detShares: "shares",
+    detDaysOut: "{token} days out",
+    detDelta: "{token} delta",
+    detOffsetAbove: "{token} above leg {value}",
+    detOffsetBelow: "{token} below leg {value}",
+    detQuantity: "Quantity",
+    detEntry: "Entry",
+    detPrice: "Price",
+    detMarket: "Market order",
+    detDebit: "debit",
+    detCredit: "credit",
+    detEven: "even",
+    detTif: "Time in force",
+    detWorst: "Worst price",
+    detUntil: "Valid until",
+    detRange: "Underlying range",
+    detRangeBoth: "{value} to {token}",
+    detRangeMin: "At least {value}",
+    detRangeMax: "At most {value}",
+    detExit: "Exit plan",
+    detTargetPct: "Take profit at {token} percent of the entry price.",
+    detTarget: "Take profit at {value}.",
+    detStopPct: "Stop loss at {token} percent of the entry price.",
+    detStop: "Stop loss at {value}.",
+    detAbove: "Exit when the underlying is above {value}.",
+    detBelow: "Exit when the underlying is below {value}.",
+    detByDate: "Exit by {token}.",
+    detExitDte: "Exit at {value} days to expiration.",
+    detNoExit: "No exit plan.",
+    detOutcome: "Outcome",
+    detBreakevens: "Break even prices",
+    detReference: "Reference price",
+    detAsOf: "As of",
+    detAbout: "About",
+    detStrategy: "Strategy",
+    detAuthor: "Author",
+    detThesis: "Thesis",
+    tooLong: "This text is too long. A trade is short. Keep it under 64 KB.",
+    fileTooBig: "This file is too big. Keep trade files under 64 KB.",
+    fileReadFail: "The file could not be read. Try opening it again.",
+    badHash: "The link is damaged. Ask for a new link.",
+    pageError: "Something went wrong. Try the trade again.",
+    emptyDetails: "Paste a trade, drop a file, or pick an example.",
+    linkCopied: "The link is copied.",
+    linkFail: "Copy the link from the address bar."
+  };
+
+  function fill(template, values) {
+    return template.replace(/\{(\w+)\}/g, function (all, key) {
+      return values && key in values ? String(values[key]) : all;
+    });
+  }
+
+  class OTFError extends Error {
+    constructor(message) {
+      super(message);
+      this.name = "OTF.Error";
+    }
+  }
+
+  function fail(key, values) {
+    throw new OTFError(fill(messages[key], values || {}));
+  }
+
+  function escape(text) {
+    var map = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+    return String(text).replace(/[&<>"']/g, function (ch) { return map[ch]; });
+  }
+
+  var RE_UNDERLYING = /^([\^/]?)([A-Z0-9][A-Z0-9.]{0,9})(?:@([A-Z][A-Z0-9]{0,9}))?$/;
+  var RE_QUANTITY = /^X([1-9][0-9]*)$/;
+  var RE_LEG_START = /^([+-])([1-9][0-9]*)$/;
+  var RE_DATE = /^\d{4}-\d{2}-\d{2}$/;
+  var RE_MONTH = /^\d{4}-\d{2}$/;
+  var RE_STRIKE = /^(\d+(?:\.\d+)?)([CP])$/;
+  var RE_DTE = /^(\d+)DTE$/;
+  var RE_DELTA = /^(\d+(?:\.\d+)?)D([CP])$/;
+  var RE_OFFSET = /^L([1-9]\d*)([+-])(\d+(?:\.\d+)?)([CP])$/;
+  var RE_OCC = /^([A-Z0-9]{1,6})(\d{2})(\d{2})(\d{2})([CP])(\d{8})$/;
+  var RE_PRICE = /^@(\d+(?:\.\d+)?)(DB|CR)$/;
+  var RE_NUMBER = /^\d+(?:\.\d+)?$/;
+  var RE_DIGITS = /^\d+$/;
+
+  var PREFIX_TO_TYPE = { "": "equity", "^": "index", "/": "future" };
+
+  function num(text, what) {
+    if (!RE_NUMBER.test(text)) fail("badNumber", { what: what, token: text });
+    return Number(text);
+  }
+
+  function int(text, what) {
+    if (!RE_DIGITS.test(text)) fail("badWholeNumber", { what: what, token: text });
+    return Number(text);
+  }
+
+  function parseTarget(value, what) {
+    if (value.charAt(value.length - 1) === "%") {
+      return { percent: num(value.slice(0, -1), what) };
+    }
+    return { amount: num(value, what) };
+  }
+
+  function splitAttr(token) {
+    var i = token.indexOf("=");
+    var key = token.slice(0, i);
+    var value = token.slice(i + 1);
+    if (i < 0 || !key || !value) fail("badAttr", { token: token });
+    return { key: key.toLowerCase(), value: value };
+  }
+
+  function fromCompact(text) {
+    var tokens = text.split(/\s+/).filter(function (t) { return t.length > 0; });
+    if (tokens.length < 2 || tokens[0].toUpperCase() !== "OTF1") fail("header");
+
+    var m = RE_UNDERLYING.exec(tokens[1].toUpperCase());
+    if (!m) fail("badUnderlying", { token: tokens[1] });
+    var underlying = { symbol: m[2], type: PREFIX_TO_TYPE[m[1]] };
+    if (m[3]) underlying.exchange = m[3];
+    var doc = { otf: "1.0", underlying: underlying };
+
+    var pos = 2;
+    if (pos < tokens.length) {
+      var q = RE_QUANTITY.exec(tokens[pos].toUpperCase());
+      if (q) { doc.quantity = Number(q[1]); pos += 1; }
+    }
+
+    function take(what) {
+      if (pos >= tokens.length) fail("endedEarly", { what: what });
+      return tokens[pos++];
+    }
+
+    var legs = [];
+    while (pos < tokens.length && RE_LEG_START.test(tokens[pos])) {
+      var start = RE_LEG_START.exec(tokens[pos]);
+      pos += 1;
+      var leg = { type: "option", action: start[1] === "+" ? "buy" : "sell", ratio: Number(start[2]) };
+      var fromOcc = false;
+      var head = take("a leg instrument").toUpperCase();
+      var s;
+      if (head === "STK") {
+        leg.type = "stock";
+      } else if (head === "FUT") {
+        leg.type = "future";
+        var month = take("a contract month");
+        if (!RE_MONTH.test(month)) fail("badMonth", { token: month });
+        leg.contract = month;
+      } else if (RE_DATE.test(head) || RE_DTE.test(head)) {
+        var dte = RE_DTE.exec(head);
+        if (dte) { leg.expirationBy = { dte: Number(dte[1]) }; }
+        else { leg.expiration = head; }
+        var token = take("a strike such as 450C").toUpperCase();
+        if ((s = RE_STRIKE.exec(token))) {
+          leg.strike = num(s[1], "strike");
+        } else if ((s = RE_DELTA.exec(token))) {
+          var delta = num(s[1], "delta");
+          if (!(delta > 0 && delta < 1)) fail("badDelta", { token: token });
+          leg.strikeBy = { delta: delta };
+        } else if ((s = RE_OFFSET.exec(token))) {
+          var offset = num(s[3], "offset");
+          leg.strikeBy = { leg: Number(s[1]), offset: s[2] === "-" && offset ? -offset : offset };
+        } else {
+          fail("badStrike", { token: token });
+        }
+        leg.right = token.charAt(token.length - 1) === "C" ? "call" : "put";
+      } else if ((s = RE_OCC.exec(head))) {
+        if (underlying.type === "future") fail("occForFuture", { token: head });
+        leg.expiration = "20" + s[2] + "-" + s[3] + "-" + s[4];
+        leg.strike = Number(s[6]) / 1000;
+        leg.right = s[5] === "C" ? "call" : "put";
+        if (s[1] !== underlying.symbol) leg.root = s[1];
+        fromOcc = true;
+      } else {
+        fail("badLeg", { token: head });
+      }
+
+      while (pos < tokens.length && tokens[pos].indexOf("=") !== -1) {
+        var attr = splitAttr(tokens[pos]);
+        if (attr.key === "root" && fromOcc) fail("rootAfterOcc", { token: tokens[pos] });
+        if (attr.key === "root" && leg.type === "option") {
+          leg.root = attr.value.toUpperCase();
+        } else if (attr.key === "fut" && leg.type === "option") {
+          if (!RE_MONTH.test(attr.value)) fail("badMonth", { token: attr.value });
+          leg.contract = attr.value;
+        } else if (attr.key === "mult" && leg.type !== "stock") {
+          leg.multiplier = num(attr.value, "multiplier");
+        } else {
+          break;
+        }
+        pos += 1;
+      }
+      legs.push(leg);
+    }
+    if (legs.length === 0) fail("noLegs");
+    doc.legs = legs;
+    if (legs.some(function (l) { return l.expirationBy || l.strikeBy; })) {
+      doc.kind = "template";
+    }
+
+    var entry = {};
+    if (pos < tokens.length && tokens[pos].charAt(0) === "@") {
+      var ptoken = tokens[pos].toUpperCase();
+      pos += 1;
+      if (ptoken === "@MKT") {
+        entry.type = "market";
+      } else if (ptoken === "@EVEN") {
+        entry.type = "limit";
+        entry.price = 0;
+        entry.effect = "even";
+      } else if ((s = RE_PRICE.exec(ptoken))) {
+        entry.type = "limit";
+        entry.price = num(s[1], "price");
+        entry.effect = s[2] === "DB" ? "debit" : "credit";
+      } else {
+        fail("badPrice", { token: tokens[pos - 1] });
+      }
+    }
+
+    var exitPlan = {};
+    var reference = {};
+    var seen = {};
+    for (var i = pos; i < tokens.length; i++) {
+      var a = splitAttr(tokens[i]);
+      var key = a.key;
+      if (seen[key]) fail("repeatedAttr", { key: key });
+      seen[key] = true;
+      if (key === "worst" || key === "tif" || key === "until" || key === "undmin" || key === "undmax") {
+        if (Object.keys(entry).length === 0) fail("attrNeedsPrice", { key: key });
+        if (key === "worst") entry.worstPrice = num(a.value, "worst price");
+        else if (key === "tif") entry.tif = a.value.toLowerCase();
+        else if (key === "until") entry.validUntil = a.value.toUpperCase();
+        else if (key === "undmin") entry.underlyingMin = num(a.value, "underlying minimum");
+        else entry.underlyingMax = num(a.value, "underlying maximum");
+      } else if (key === "tp") {
+        exitPlan.profitTarget = parseTarget(a.value, "profit target");
+      } else if (key === "sl") {
+        exitPlan.stopLoss = parseTarget(a.value, "stop loss");
+      } else if (key === "above") {
+        exitPlan.underlyingAbove = num(a.value, "underlying above");
+      } else if (key === "below") {
+        exitPlan.underlyingBelow = num(a.value, "underlying below");
+      } else if (key === "by") {
+        exitPlan.byDate = a.value;
+      } else if (key === "dte") {
+        exitPlan.dte = int(a.value, "days to expiration");
+      } else if (key === "ref") {
+        reference.underlyingPrice = num(a.value, "reference price");
+      } else if (key === "asof") {
+        reference.asOf = a.value.toUpperCase();
+      } else if (key === "ccy") {
+        doc.currency = a.value.toUpperCase();
+      } else if (key === "root" || key === "fut" || key === "mult") {
+        fail("legAttrMisplaced", { key: key });
+      } else {
+        fail("unknownAttr", { key: key });
+      }
+    }
+
+    if (Object.keys(entry).length > 0) doc.entry = entry;
+    if (Object.keys(exitPlan).length > 0) doc.exit = exitPlan;
+    if (Object.keys(reference).length > 0) {
+      if (!("asOf" in reference)) fail("refNeedsAsof", { key: "ref" });
+      doc.reference = reference;
+    }
+    return doc;
+  }
+
+  function checkLeg(leg) {
+    if (leg === null || typeof leg !== "object" || Array.isArray(leg)) fail("jsonBadLegs");
+    var okTypes = ["option", "stock", "future"];
+    if (okTypes.indexOf(leg.type) === -1) fail("jsonBadLegType");
+    if (leg.action !== "buy" && leg.action !== "sell") fail("jsonBadLegAction");
+    if (!Number.isInteger(leg.ratio) || leg.ratio <= 0) fail("jsonBadRatio");
+    if (leg.type === "option") {
+      var okRight = ["call", "put"];
+      if (okRight.indexOf(leg.right) === -1) fail("jsonBadOptionLeg");
+      if (!("expiration" in leg) && !("expirationBy" in leg)) fail("jsonBadOptionLeg");
+      if (!("strike" in leg) && !("strikeBy" in leg)) fail("jsonBadOptionLeg");
+    }
+  }
+
+  function fromJSON(text) {
+    var doc;
+    try {
+      doc = JSON.parse(text);
+    } catch (e) {
+      fail("badJson", { reason: e.message });
+    }
+    if (doc === null || typeof doc !== "object" || Array.isArray(doc)) fail("jsonNotObject");
+    if (typeof doc.otf !== "string" || String(doc.otf).split(".")[0] !== "1") {
+      fail("jsonBadVersion", { value: doc.otf });
+    }
+    var u = doc.underlying;
+    if (u === null || typeof u !== "object" ||
+        typeof u.symbol !== "string" || !u.symbol ||
+        ["equity", "index", "future"].indexOf(u.type) === -1) {
+      fail("jsonBadUnderlying");
+    }
+    if (!Array.isArray(doc.legs) || doc.legs.length === 0) fail("jsonBadLegs");
+    doc.legs.forEach(checkLeg);
+    return doc;
+  }
+
+  function parse(text) {
+    var trimmed = String(text).trim();
+    if (trimmed.charAt(0) === "{") return fromJSON(trimmed);
+    if (trimmed.slice(0, 4).toUpperCase() === "OTF1") return fromCompact(trimmed);
+    fail("notATrade");
+  }
+
+  // --- payoff ----------------------------------------------------------------
+
+  var BE_EPS = 1e-9;
+
+  function legMult(leg, fallback) {
+    if (leg.type === "stock") return 1;
+    if (typeof leg.multiplier === "number" && leg.multiplier > 0) return leg.multiplier;
+    return fallback;
+  }
+
+  function optionMultiplier(doc) {
+    var type = doc.underlying && doc.underlying.type;
+    for (var i = 0; i < doc.legs.length; i++) {
+      var leg = doc.legs[i];
+      if (leg.type === "option" && typeof leg.multiplier === "number" && leg.multiplier > 0) {
+        return leg.multiplier;
+      }
+    }
+    return type === "future" ? 1 : 100;
+  }
+
+  function signOf(y) {
+    if (y > BE_EPS) return 1;
+    if (y < -BE_EPS) return -1;
+    return 0;
+  }
+
+  function payoff(doc) {
+    var legs = Array.isArray(doc.legs) ? doc.legs : [];
+    var multiplier = optionMultiplier(doc);
+    var quantity = Number.isInteger(doc.quantity) && doc.quantity > 0 ? doc.quantity : 1;
+
+    var entry = doc.entry;
+    var costKnown = !!entry && entry.type === "limit" && typeof entry.price === "number";
+    var cost = 0;
+    if (costKnown) {
+      if (entry.effect === "debit") cost = entry.price * multiplier;
+      else if (entry.effect === "credit") cost = -entry.price * multiplier;
+    }
+
+    var strikes = [];
+    legs.forEach(function (leg) {
+      if (leg.type === "option" && typeof leg.strike === "number" && strikes.indexOf(leg.strike) === -1) {
+        strikes.push(leg.strike);
+      }
+    });
+    strikes.sort(function (a, b) { return a - b; });
+
+    var template = doc.kind === "template" || legs.some(function (l) {
+      return l.expirationBy || l.strikeBy;
+    });
+    var expirations = {};
+    legs.forEach(function (l) {
+      if (l.type === "option" && typeof l.expiration === "string") expirations[l.expiration] = true;
+    });
+    var splitExpiry = Object.keys(expirations).length > 1;
+
+    var result = {
+      drawable: true,
+      reason: null,
+      costKnown: costKnown,
+      multiplier: multiplier,
+      quantity: quantity,
+      strikes: strikes,
+      pnl: null,
+      vertices: [],
+      upperSlope: null,
+      breakevens: [],
+      maxProfit: null,
+      maxLoss: null,
+      targets: null
+    };
+
+    if (template) {
+      result.drawable = false;
+      result.reason = messages.payoffTemplate;
+      return result;
+    }
+    if (splitExpiry) {
+      result.drawable = false;
+      result.reason = messages.payoffExpiries;
+      return result;
+    }
+
+    function valueAt(S) {
+      var v = 0;
+      legs.forEach(function (leg) {
+        var sign = leg.action === "buy" ? 1 : -1;
+        var m = legMult(leg, multiplier);
+        var intrinsic;
+        if (leg.type === "option") {
+          intrinsic = leg.right === "put" ? Math.max(leg.strike - S, 0) : Math.max(S - leg.strike, 0);
+        } else {
+          intrinsic = S;
+        }
+        v += sign * leg.ratio * m * intrinsic;
+      });
+      return v;
+    }
+
+    function pnlAt(S) {
+      return valueAt(S) - cost;
+    }
+
+    var xs = [0].concat(strikes);
+    var vertices = xs.map(function (x) { return { x: x, y: pnlAt(x) }; });
+
+    var upperSlope = 0;
+    legs.forEach(function (leg) {
+      if (leg.type === "option" && leg.right === "put") return;
+      upperSlope += (leg.action === "buy" ? 1 : -1) * leg.ratio * legMult(leg, multiplier);
+    });
+
+    var breakevens = [];
+    function pushBE(x) {
+      var r = Math.round(x * 10000) / 10000;
+      for (var i = 0; i < breakevens.length; i++) {
+        if (Math.abs(r - breakevens[i]) < 1e-6) return;
+      }
+      breakevens.push(r);
+    }
+
+    var n = vertices.length;
+    var ys = vertices.map(function (v) { return v.y; });
+
+    // crossings strictly inside a segment
+    for (var i = 0; i < n - 1; i++) {
+      if (ys[i] * ys[i + 1] < 0) {
+        pushBE(vertices[i].x + (0 - ys[i]) * (vertices[i + 1].x - vertices[i].x) / (ys[i + 1] - ys[i]));
+      }
+    }
+    // zero vertices where the sign flips across the vertex
+    for (var j = 1; j < n; j++) {
+      if (ys[j] !== 0) continue;
+      var prev = signOf(ys[j - 1]);
+      var next = j < n - 1 ? signOf(ys[j + 1]) : (ys[n - 1] !== 0 ? signOf(ys[n - 1]) : signOf(upperSlope));
+      if (prev !== 0 && prev === -next) pushBE(vertices[j].x);
+    }
+    // crossing on the ray above the highest strike
+    if (ys[n - 1] !== 0 && signOf(upperSlope) === -signOf(ys[n - 1])) {
+      pushBE(vertices[n - 1].x - ys[n - 1] / upperSlope);
+    }
+
+    var maxProfit = null;
+    var maxLoss = null;
+    if (costKnown) {
+      var top = -Infinity;
+      var bottom = Infinity;
+      for (var k = 0; k < n; k++) {
+        if (ys[k] > top) top = ys[k];
+        if (ys[k] < bottom) bottom = ys[k];
+      }
+      maxProfit = upperSlope > 0 ? "unlimited" : top;
+      maxLoss = upperSlope < 0 ? "unlimited" : Math.max(0, -bottom);
+    }
+
+    var targets = null;
+    if (costKnown) {
+      var plan = doc.exit || {};
+      function targetValue(t) {
+        if (!t || typeof t !== "object") return null;
+        if (typeof t.percent === "number") return t.percent / 100 * entry.price * multiplier;
+        if (typeof t.amount === "number") return t.amount * multiplier;
+        return null;
+      }
+      targets = { profit: targetValue(plan.profitTarget), loss: targetValue(plan.stopLoss) };
+    }
+
+    result.pnl = pnlAt;
+    result.vertices = vertices;
+    result.upperSlope = upperSlope;
+    result.breakevens = costKnown ? breakevens : [];
+    result.maxProfit = maxProfit;
+    result.maxLoss = maxLoss;
+    result.targets = targets;
+    return result;
+  }
+
+  // --- chart -----------------------------------------------------------------
+
+  // Chart text size. Every piece of chart text uses one size, worked out
+  // from the chart width so that one viewBox unit is one CSS pixel and the
+  // labels are the same size on every screen. The margins, the label rows
+  // and the ruler spacing are all derived from it.
+  function chartFont(width) {
+    return Math.min(20, Math.max(13, width / 54));
+  }
+
+  var CHARW = 0.62; // average character width as a fraction of the font size
+
+  function fmtNum(v) {
+    var r = Math.round(v * 100) / 100;
+    if (r === 0) r = 0;
+    return String(r);
+  }
+
+  function round2(v) {
+    return Math.round(v * 100) / 100;
+  }
+
+  // Returns escaped markup for a message, after filling its placeholders.
+  function msg(key, values) {
+    return escape(fill(messages[key], values || {}));
+  }
+
+  // A money amount with a dollar sign and thousands separators, like "-$1,086".
+  function fmtMoney(v) {
+    var parts = fmtNum(round2(Math.abs(v))).split(".");
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return (v < 0 ? "-$" : "$") + parts.join(".");
+  }
+
+  // The label a strike carries, such as "+565P", "-580P" or "-2 600C".
+  // The ratio appears only when it is not 1.
+  function legLabel(leg) {
+    var sign = leg.action === "buy" ? "+" : "-";
+    var right = leg.right === "call" ? "C" : "P";
+    var ratio = leg.ratio !== 1 ? leg.ratio + " " : "";
+    return sign + ratio + fmtNum(leg.strike) + right;
+  }
+
+  // A rounded step of 1, 2, 2.5, 5 or 10 times a power of ten, at least target.
+  function niceStep(target) {
+    if (!(target > 0) || !isFinite(target)) return 1;
+    var pow = Math.pow(10, Math.floor(Math.log(target) / Math.LN10));
+    var mults = [1, 1.5, 2, 2.5, 5, 10];
+    for (var i = 0; i < mults.length; i++) {
+      if (mults[i] * pow >= target - 1e-9) return mults[i] * pow;
+    }
+    return 10 * pow;
+  }
+
+  // Splits text into lines of at most maxChars characters, on word breaks.
+  function wrapText(text, maxChars) {
+    var words = String(text).split(/\s+/).filter(function (w) { return w.length > 0; });
+    var lines = [];
+    var cur = "";
+    words.forEach(function (w) {
+      var next = cur ? cur + " " + w : w;
+      if (cur && next.length > maxChars) {
+        lines.push(cur);
+        cur = w;
+      } else {
+        cur = next;
+      }
+    });
+    if (cur) lines.push(cur);
+    return lines;
+  }
+
+  // Returns a function that records one text label into sink. It places the
+  // label so its estimated box stays inside the viewBox and does not overlap
+  // a box already placed, nudging it sideways or down a row when it would.
+  function labelPlacer(sink, width, height, font) {
+    var placed = [];
+    var row = font + 6;
+
+    function boxOf(text, x, y, anchor, bold) {
+      var w = text.length * font * CHARW * (bold ? 1.08 : 1);
+      var x0 = anchor === "end" ? x - w : anchor === "start" ? x : x - w / 2;
+      return { x0: x0, x1: x0 + w, y0: y - font, y1: y + 3 };
+    }
+
+    function free(box) {
+      if (box.x0 < 1 || box.x1 > width - 1 || box.y0 < 1 || box.y1 > height - 1) return false;
+      for (var i = 0; i < placed.length; i++) {
+        var p = placed[i];
+        if (box.x0 < p.x1 + 2 && p.x0 - 2 < box.x1 && box.y0 < p.y1 + 2 && p.y0 - 2 < box.y1) return false;
+      }
+      return true;
+    }
+
+    return function (content, x, y, options) {
+      var opts = options || {};
+      var anchor = opts.anchor || "middle";
+      var bold = !!opts.bold;
+      var w = content.length * font * CHARW * (bold ? 1.08 : 1);
+      var shiftsX = [0, w + 8, -(w + 8), 2 * (w + 8), -2 * (w + 8)];
+      var shiftsY = [0, row, -row, 2 * row, -2 * row, 3 * row];
+      var found = null;
+      for (var i = 0; i < shiftsY.length && !found; i++) {
+        for (var j = 0; j < shiftsX.length; j++) {
+          var nx = x + shiftsX[j];
+          if (anchor === "middle") nx = Math.min(Math.max(nx, w / 2 + 1), width - w / 2 - 1);
+          else if (anchor === "end") nx = Math.min(nx, width - w - 1);
+          else nx = Math.max(nx, 1);
+          var box = boxOf(content, nx, y + shiftsY[i], anchor, bold);
+          if (free(box)) { found = { x: nx, y: y + shiftsY[i], box: box }; break; }
+        }
+      }
+      if (!found) {
+        // Nowhere free: keep the label inside the viewBox at its preferred row.
+        var fy = Math.min(Math.max(y, font + 1), height - 4);
+        found = { x: x, y: fy, box: boxOf(content, x, fy, anchor, bold) };
+      }
+      placed.push(found.box);
+      sink.push('<text x="' + round2(found.x) + '" y="' + round2(found.y) + '" text-anchor="' + anchor +
+        '" font-size="' + font + '"' + (bold ? ' font-weight="bold"' : "") +
+        ' fill="' + opts.fill + '">' + content + "</text>");
+    };
+  }
+
+  function renderSvg(doc, result, options) {
+    var opts = options || {};
+    var width = typeof opts.width === "number" && opts.width > 0 ? opts.width : 1080;
+    var font = chartFont(width);
+    var row = font + 6;
+    var height = typeof opts.height === "number" && opts.height > 0
+      ? opts.height
+      : Math.max(300, Math.round(width * 0.42));
+    var legs = Array.isArray(doc.legs) ? doc.legs : [];
+    var quantity = result.quantity > 0 ? result.quantity : 1;
+    var entry = doc.entry && typeof doc.entry === "object" ? doc.entry : {};
+    var exit = doc.exit && typeof doc.exit === "object" ? doc.exit : {};
+    var reference = doc.reference && typeof doc.reference.underlyingPrice === "number" ? doc.reference : null;
+    var strikes = Array.isArray(result.strikes) ? result.strikes : [];
+
+    var colors = {
+      profit: "var(--otf-profit, #1a7f37)",
+      loss: "var(--otf-loss, #cf222e)",
+      curve: "var(--otf-curve, #54aeff)",
+      spot: "var(--otf-spot, #8250df)",
+      text: "var(--otf-text, #24292f)",
+      zero: "var(--otf-zero, #57606a)"
+    };
+
+    // Legs grouped by strike, so two legs on one strike share one line.
+    var byStrike = {};
+    legs.forEach(function (leg) {
+      if (leg.type === "option" && typeof leg.strike === "number") {
+        var key = String(leg.strike);
+        var group = byStrike[key] || (byStrike[key] = { labels: [], buy: false, sell: false });
+        var lab = legLabel(leg);
+        if (group.labels.indexOf(lab) === -1) group.labels.push(lab);
+        if (leg.action === "buy") group.buy = true;
+        else group.sell = true;
+      }
+    });
+
+    function strikeColor(group) {
+      if (group.buy && !group.sell) return colors.profit;
+      if (group.sell && !group.buy) return colors.loss;
+      return colors.zero;
+    }
+
+    // Title and description.
+    var symbol = doc.underlying && doc.underlying.symbol ? String(doc.underlying.symbol) : "";
+    var strategy = typeof doc.strategy === "string" ? doc.strategy : "";
+    var title = msg("chartTitle", { token: strategy ? symbol + " " + strategy : symbol });
+    var descParts = [];
+    if (!result.drawable) {
+      descParts.push(escape(messages.chartDescNoCurve));
+    } else if (!result.costKnown) {
+      descParts.push(escape(messages.chartDescValueOnly));
+    } else {
+      descParts.push(result.maxProfit === "unlimited"
+        ? escape(messages.chartDescUnlimitedProfit)
+        : msg("chartDescProfit", { value: fmtNum(result.maxProfit * quantity) }));
+      descParts.push(result.maxLoss === "unlimited"
+        ? escape(messages.chartDescUnlimitedLoss)
+        : msg("chartDescLoss", { value: fmtNum(result.maxLoss * quantity) }));
+      if (result.breakevens.length > 0) {
+        descParts.push(msg("chartDescBreakevens", { token: result.breakevens.map(fmtNum).join(", ") }));
+      }
+    }
+    // The entry range is not drawn on the chart, but the desc names it.
+    var entryMin = typeof entry.underlyingMin === "number" ? entry.underlyingMin : null;
+    var entryMax = typeof entry.underlyingMax === "number" ? entry.underlyingMax : null;
+    if (entryMin !== null && entryMax !== null) {
+      descParts.push(msg("chartDescEntryRange", { token: fmtNum(entryMin), value: fmtNum(entryMax) }));
+    } else if (entryMin !== null) {
+      descParts.push(msg("chartDescEntryRangeMin", { token: fmtNum(entryMin) }));
+    } else if (entryMax !== null) {
+      descParts.push(msg("chartDescEntryRangeMax", { token: fmtNum(entryMax) }));
+    }
+
+    var head = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + width + " " + height + '"' +
+      ' role="img" aria-labelledby="otf-chart-title otf-chart-desc">' +
+      '<title id="otf-chart-title">' + title + "</title>" +
+      '<desc id="otf-chart-desc">' + descParts.join(" ") + "</desc>";
+
+    // Price range: every strike, the reference price, the break-evens, the
+    // exit levels and the entry range. Each side extends past the outermost
+    // strike by at least 15 percent of the distance between the lowest and
+    // the highest strike (15 percent of the strike when there is one), and
+    // never goes below 0.
+    var vals = strikes.slice();
+    function pushIfNum(v) {
+      if (typeof v === "number" && isFinite(v)) vals.push(v);
+    }
+    if (reference) pushIfNum(reference.underlyingPrice);
+    if (result.drawable) {
+      result.breakevens.forEach(pushIfNum);
+      pushIfNum(exit.underlyingAbove);
+      pushIfNum(exit.underlyingBelow);
+      pushIfNum(entry.underlyingMin);
+      pushIfNum(entry.underlyingMax);
+    }
+    var lo = vals.length > 0 ? Math.min.apply(null, vals) : 0;
+    var hi = vals.length > 0 ? Math.max.apply(null, vals) : 100;
+    var sLo = strikes.length > 0 ? Math.min.apply(null, strikes) : lo;
+    var sHi = strikes.length > 0 ? Math.max.apply(null, strikes) : hi;
+    var pad = strikes.length > 1 ? (sHi - sLo) * 0.15 : sLo * 0.15;
+    if (!(pad > 0)) pad = hi > 0 ? hi * 0.15 : 1;
+    var xMin = Math.max(0, Math.min(lo, sLo - pad));
+    var xMax = Math.max(hi, sHi + pad);
+    if (!(xMax > xMin)) xMax = xMin + 1;
+
+    // Margins only as large as the labels need, derived from the font size.
+    var mT = Math.round(row * 2.2);
+    var mB = 12;
+    var mS = 10;
+    var plotW = width - mS * 2;
+    if (height - mT - mB < 200) height = mT + mB + 200;
+    var plotH = height - mT - mB;
+    function X(v) {
+      return mS + (v - xMin) / (xMax - xMin) * plotW;
+    }
+
+    var parts = [];
+    var labelParts = [];
+    var label = labelPlacer(labelParts, width, height, font);
+
+    // The price ruler: a small tick at every minor step and a bold price
+    // label at every major step, under the line it belongs to. The label
+    // count grows with the width, about a dozen at full size and a handful
+    // on a phone. The no-overlap rule still wins.
+    function drawRuler(y) {
+      var wanted = Math.max(4, Math.min(14, Math.round(width / 90)));
+      var major = niceStep((xMax - xMin) / wanted);
+      var minor = major / 5;
+      var k = Math.ceil(xMin / minor - 1e-9);
+      for (; k * minor <= xMax + 1e-9; k++) {
+        parts.push('<line x1="' + round2(X(k * minor)) + '" y1="' + round2(y) + '" x2="' + round2(X(k * minor)) +
+          '" y2="' + round2(y + font * 0.35) + '" stroke="' + colors.zero + '"/>');
+      }
+      k = Math.ceil(xMin / major - 1e-9);
+      for (; k * major <= xMax + 1e-9; k++) {
+        label(fmtNum(round2(k * major)), X(k * major), y + font * 0.4 + font, { bold: true, fill: colors.text });
+      }
+    }
+
+    // The reason a template or a split-expiry trade cannot draw a curve,
+    // wrapped into lines that fit the width.
+    function drawReason(yTop) {
+      wrapText(result.reason, 38).forEach(function (line, i) {
+        label(escape(line), width / 2, yTop + i * row, { fill: colors.text });
+      });
+    }
+
+    // Not drawable: the ruler with the fixed strikes and the reference price,
+    // the reason as text, and no curve.
+    if (!result.drawable) {
+      if (strikes.length === 0) {
+        var lines = wrapText(result.reason, 38);
+        var yMid = height / 2 - (lines.length - 1) * row / 2;
+        drawReason(yMid);
+        return head + labelParts.join("") + "</svg>";
+      }
+      var yR = mT + plotH * 0.55;
+      if (reference) {
+        parts.push('<line x1="' + round2(X(reference.underlyingPrice)) + '" y1="' + mT + '" x2="' +
+          round2(X(reference.underlyingPrice)) + '" y2="' + round2(mT + plotH) +
+          '" class="otf-spot-line" stroke="' + colors.spot + '" stroke-width="3"/>');
+        label(msg("chartSpot", { token: fmtNum(reference.underlyingPrice) }), X(reference.underlyingPrice),
+          mT - 8, { bold: true, fill: colors.spot });
+      }
+      strikes.forEach(function (k) {
+        var group = byStrike[String(k)];
+        parts.push('<line x1="' + round2(X(k)) + '" y1="' + mT + '" x2="' + round2(X(k)) + '" y2="' +
+          round2(mT + plotH) + '" class="otf-strike" stroke="' + strikeColor(group) + '" stroke-width="2"/>');
+        group.labels.forEach(function (lab, i) {
+          label(lab, X(k), i === 0 ? yR - 8 : yR + row, { fill: strikeColor(group) });
+        });
+      });
+      parts.push('<line x1="' + mS + '" y1="' + round2(yR) + '" x2="' + (mS + plotW) + '" y2="' + round2(yR) +
+        '" stroke="' + colors.zero + '"/>');
+      drawRuler(yR);
+      drawReason(mT + plotH * 0.22);
+      return head + parts.join("") + labelParts.join("") + "</svg>";
+    }
+
+    // Drawable: sample the curve at every vertex inside the range and both ends.
+    var xsSet = {};
+    xsSet[xMin] = true;
+    xsSet[xMax] = true;
+    result.vertices.forEach(function (v) {
+      if (v.x > xMin && v.x < xMax) xsSet[v.x] = true;
+    });
+    var xs = Object.keys(xsSet).map(Number).sort(function (a, b) { return a - b; });
+    var pts = xs.map(function (x) { return { x: x, y: result.pnl(x) * quantity }; });
+
+    var ys = pts.map(function (p) { return p.y; }).concat([0]);
+    var targets = result.targets || {};
+    if (typeof targets.profit === "number") ys.push(targets.profit * quantity);
+    if (typeof targets.loss === "number") ys.push(-targets.loss * quantity);
+    var yLo = Math.min.apply(null, ys);
+    var yHi = Math.max.apply(null, ys);
+    if (yHi === yLo) {
+      yLo -= 1;
+      yHi += 1;
+    }
+    var yPad = (yHi - yLo) * 0.1;
+    yLo -= yPad;
+    yHi += yPad;
+    function Y(v) {
+      return mT + (yHi - v) / (yHi - yLo) * plotH;
+    }
+    var y0 = Y(0);
+
+    // The zero line as the price ruler, the two soft fills and the frame.
+    parts.push('<defs>' +
+      '<linearGradient id="otf-grad-above" gradientUnits="userSpaceOnUse" x1="0" y1="' + mT + '" x2="0" y2="' + round2(y0) + '">' +
+      '<stop offset="0" style="stop-color:var(--otf-profit, #1a7f37);stop-opacity:0.45"/>' +
+      '<stop offset="1" style="stop-color:var(--otf-profit, #1a7f37);stop-opacity:0.05"/>' +
+      "</linearGradient>" +
+      '<linearGradient id="otf-grad-below" gradientUnits="userSpaceOnUse" x1="0" y1="' + round2(y0) + '" x2="0" y2="' + round2(mT + plotH) + '">' +
+      '<stop offset="0" style="stop-color:var(--otf-loss, #cf222e);stop-opacity:0.05"/>' +
+      '<stop offset="1" style="stop-color:var(--otf-loss, #cf222e);stop-opacity:0.45"/>' +
+      "</linearGradient>" +
+      '<clipPath id="otf-clip-above"><rect x="0" y="0" width="' + width + '" height="' + round2(y0) + '"/></clipPath>' +
+      '<clipPath id="otf-clip-below"><rect x="0" y="' + round2(y0) + '" width="' + width + '" height="' +
+      round2(height - y0) + '"/></clipPath>' +
+      "</defs>");
+
+    // Faint horizontal grid lines at round currency values, labeled at the
+    // left end, inside the chart. No axis line and no title.
+    function pickGridStep() {
+      var range = yHi - yLo;
+      if (!(range > 0)) return null;
+      var divisors = [2, 3, 4, 6, 8];
+      for (var i = 0; i < divisors.length; i++) {
+        var candidate = niceStep(range / divisors[i]);
+        var count = 0;
+        var g = Math.ceil(yLo / candidate - 1e-9) * candidate;
+        for (; g <= yHi + 1e-9; g += candidate) {
+          if (Math.abs(g) >= candidate / 2) count++;
+        }
+        if (count >= 2) return candidate;
+      }
+      return niceStep(range / 8);
+    }
+    var gridStep = pickGridStep();
+    if (gridStep) {
+      var g = Math.ceil(yLo / gridStep - 1e-9) * gridStep;
+      for (; g <= yHi + 1e-9; g += gridStep) {
+        if (Math.abs(g) < gridStep / 2) continue; // the zero line already marks it
+        parts.push('<line x1="' + mS + '" y1="' + round2(Y(g)) + '" x2="' + (mS + plotW) + '" y2="' + round2(Y(g)) +
+          '" stroke="' + colors.zero + '" stroke-opacity="0.3"/>');
+        label(fmtMoney(round2(g)), mS + 4, Y(g) - 5, { anchor: "start", fill: colors.text });
+      }
+    }
+
+    // Reference price: a full-height line with its bold label centered over
+    // the line in the top label row. The spot label claims that place first;
+    // an exit label that would touch it moves aside.
+    if (reference) {
+      parts.push('<line x1="' + round2(X(reference.underlyingPrice)) + '" y1="' + mT + '" x2="' +
+        round2(X(reference.underlyingPrice)) + '" y2="' + round2(mT + plotH) +
+        '" class="otf-spot-line" stroke="' + colors.spot + '" stroke-width="3"/>');
+      label(msg("chartSpot", { token: fmtNum(reference.underlyingPrice) }), X(reference.underlyingPrice),
+        mT - 8, { bold: true, fill: colors.spot });
+    }
+
+    // Exit price levels.
+    function levelLine(value, key, color) {
+      var x = round2(X(value));
+      parts.push('<line x1="' + x + '" y1="' + mT + '" x2="' + x + '" y2="' + round2(mT + plotH) +
+        '" stroke="' + color + '" stroke-dasharray="2 4"/>');
+      label(escape(messages[key]), X(value), mT - 8, { fill: color });
+    }
+    if (typeof exit.underlyingAbove === "number") levelLine(exit.underlyingAbove, "chartExitAbove", colors.loss);
+    if (typeof exit.underlyingBelow === "number") levelLine(exit.underlyingBelow, "chartExitBelow", colors.loss);
+
+    // Strike lines: thin, solid, full height, green for a bought leg and red
+    // for a sold leg. Each label sits just above or below the zero line, in
+    // the same color. No marker sits on the zero line.
+    strikes.forEach(function (k) {
+      var group = byStrike[String(k)];
+      var color = strikeColor(group);
+      parts.push('<line class="otf-strike" x1="' + round2(X(k)) + '" y1="' + mT + '" x2="' + round2(X(k)) + '" y2="' + round2(mT + plotH) +
+        '" stroke="' + color + '" stroke-width="2"/>');
+      group.labels.forEach(function (lab, i) {
+        label(lab, X(k), i === 0 ? y0 - 8 : y0 + row, { fill: color });
+      });
+    });
+
+    // Profit area, loss area and the curve. The fills fade toward the zero
+    // line; the curve is the strongest thing on the chart.
+    var dCurve = pts.map(function (p, i) {
+      return (i === 0 ? "M" : "L") + round2(X(p.x)) + " " + round2(Y(p.y));
+    }).join(" ");
+    var dArea = dCurve + " L" + round2(X(pts[pts.length - 1].x)) + " " + round2(y0) +
+      " L" + round2(X(pts[0].x)) + " " + round2(y0) + " Z";
+    parts.push('<path d="' + dArea + '" fill="url(#otf-grad-above)" stroke="none" clip-path="url(#otf-clip-above)"/>');
+    parts.push('<path d="' + dArea + '" fill="url(#otf-grad-below)" stroke="none" clip-path="url(#otf-clip-below)"/>');
+    parts.push('<path class="otf-curve" d="' + dCurve + '" fill="none" stroke="' + colors.curve + '" stroke-width="2.5"/>');
+
+    // The zero line is the price ruler.
+    parts.push('<line x1="' + mS + '" y1="' + round2(y0) + '" x2="' + (mS + plotW) + '" y2="' + round2(y0) +
+      '" stroke="' + colors.zero + '"/>');
+    drawRuler(y0);
+
+    // Exit targets, as thin dashed lines labeled at the right end.
+    function targetLine(value, text, color) {
+      var y = round2(Y(value));
+      parts.push('<line x1="' + mS + '" y1="' + y + '" x2="' + (mS + plotW) + '" y2="' + y +
+        '" stroke="' + color + '" stroke-width="1" stroke-dasharray="6 4"/>');
+      label(text, mS + plotW - 2, y - 5, { anchor: "end", fill: color });
+    }
+    if (typeof targets.profit === "number") {
+      targetLine(targets.profit * quantity, msg("chartTarget", { value: fmtMoney(targets.profit * quantity) }), colors.profit);
+    }
+    if (typeof targets.loss === "number") {
+      targetLine(-targets.loss * quantity, msg("chartStop", { value: fmtMoney(targets.loss * quantity) }), colors.loss);
+    }
+
+    if (!result.costKnown) {
+      label(escape(messages.chartEntryUnknown), mS + 4, mT + font + 4, { anchor: "start", fill: colors.text });
+    }
+
+    return head + parts.join("") + labelParts.join("") + "</svg>";
+  }
+
+  // --- details ---------------------------------------------------------------
+
+  // Returns escaped HTML markup for the details panel of one trade.
+  function renderDetails(doc, result) {
+    var legs = Array.isArray(doc.legs) ? doc.legs : [];
+    var entry = doc.entry && typeof doc.entry === "object" ? doc.entry : {};
+    var exit = doc.exit && typeof doc.exit === "object" ? doc.exit : {};
+    var reference = doc.reference && typeof doc.reference.underlyingPrice === "number" ? doc.reference : null;
+    var quantity = result.quantity > 0 ? result.quantity : 1;
+    var parts = [];
+
+    function tx(key) {
+      return escape(messages[key]);
+    }
+    function mv(key, values) {
+      return escape(fill(messages[key], values || {}));
+    }
+    function row(term, value) {
+      return "<dt>" + term + "</dt><dd>" + value + "</dd>";
+    }
+
+    // The legs.
+    parts.push("<table><thead><tr><th>" + tx("detAction") + "</th><th>" + tx("detRatio") +
+      "</th><th>" + tx("detExpiration") + "</th><th>" + tx("detStrike") + "</th><th>" +
+      tx("detRight") + "</th></tr></thead><tbody>");
+    legs.forEach(function (leg) {
+      var action = leg.action === "buy" ? tx("detBuy") : tx("detSell");
+      var ratio = escape(String(leg.ratio)) + (leg.type === "stock" ? " " + tx("detShares") : "");
+      var exp;
+      if (typeof leg.expiration === "string") exp = escape(leg.expiration);
+      else if (leg.expirationBy && typeof leg.expirationBy.dte === "number") exp = mv("detDaysOut", { token: fmtNum(leg.expirationBy.dte) });
+      else if (typeof leg.contract === "string") exp = escape(leg.contract);
+      else exp = "\u2014";
+      var strike;
+      if (typeof leg.strike === "number") {
+        strike = fmtNum(leg.strike);
+      } else if (leg.strikeBy && typeof leg.strikeBy.delta === "number") {
+        strike = mv("detDelta", { token: leg.strikeBy.delta });
+      } else if (leg.strikeBy && typeof leg.strikeBy.offset === "number") {
+        var o = leg.strikeBy.offset;
+        strike = o < 0
+          ? mv("detOffsetBelow", { token: fmtNum(-o), value: leg.strikeBy.leg })
+          : mv("detOffsetAbove", { token: fmtNum(o), value: leg.strikeBy.leg });
+      } else {
+        strike = "\u2014";
+      }
+      var right = leg.right === "call" ? tx("detCall") : leg.right === "put" ? tx("detPut") : "\u2014";
+      parts.push("<tr><td>" + action + "</td><td>" + ratio + "</td><td>" + exp + "</td><td>" + strike + "</td><td>" + right + "</td></tr>");
+    });
+    parts.push("</tbody></table>");
+
+    // Quantity.
+    parts.push("<dl>" + row(tx("detQuantity"), escape(String(quantity))) + "</dl>");
+
+    // Entry.
+    var entryRows = "";
+    if (entry.type === "market") {
+      entryRows += row(tx("detPrice"), tx("detMarket"));
+    } else if (typeof entry.price === "number") {
+      var effect = entry.effect === "credit" ? " " + tx("detCredit")
+        : entry.effect === "debit" ? " " + tx("detDebit")
+          : entry.effect === "even" ? " " + tx("detEven") : "";
+      entryRows += row(tx("detPrice"), fmtNum(entry.price) + effect);
+    }
+    if (typeof entry.tif === "string") entryRows += row(tx("detTif"), escape(entry.tif));
+    if (typeof entry.worstPrice === "number") entryRows += row(tx("detWorst"), fmtNum(entry.worstPrice));
+    if (typeof entry.validUntil === "string") entryRows += row(tx("detUntil"), escape(entry.validUntil));
+    var hasMin = typeof entry.underlyingMin === "number";
+    var hasMax = typeof entry.underlyingMax === "number";
+    if (hasMin || hasMax) {
+      var range = hasMin && hasMax
+        ? mv("detRangeBoth", { value: fmtNum(entry.underlyingMin), token: fmtNum(entry.underlyingMax) })
+        : hasMin
+          ? mv("detRangeMin", { value: fmtNum(entry.underlyingMin) })
+          : mv("detRangeMax", { value: fmtNum(entry.underlyingMax) });
+      entryRows += row(tx("detRange"), range);
+    }
+    if (entryRows) parts.push("<h3>" + tx("detEntry") + "</h3><dl>" + entryRows + "</dl>");
+
+    // Exit plan, in words.
+    var exitLines = [];
+    if (exit.profitTarget && typeof exit.profitTarget.percent === "number") {
+      exitLines.push(mv("detTargetPct", { token: exit.profitTarget.percent }));
+    } else if (exit.profitTarget && typeof exit.profitTarget.amount === "number") {
+      exitLines.push(mv("detTarget", { value: fmtNum(exit.profitTarget.amount) }));
+    }
+    if (exit.stopLoss && typeof exit.stopLoss.percent === "number") {
+      exitLines.push(mv("detStopPct", { token: exit.stopLoss.percent }));
+    } else if (exit.stopLoss && typeof exit.stopLoss.amount === "number") {
+      exitLines.push(mv("detStop", { value: fmtNum(exit.stopLoss.amount) }));
+    }
+    if (typeof exit.underlyingAbove === "number") exitLines.push(mv("detAbove", { value: fmtNum(exit.underlyingAbove) }));
+    if (typeof exit.underlyingBelow === "number") exitLines.push(mv("detBelow", { value: fmtNum(exit.underlyingBelow) }));
+    if (typeof exit.byDate === "string") exitLines.push(mv("detByDate", { token: exit.byDate }));
+    if (typeof exit.dte === "number") exitLines.push(mv("detExitDte", { value: exit.dte }));
+    if (exitLines.length === 0) exitLines.push(tx("detNoExit"));
+    parts.push("<h3>" + tx("detExit") + "</h3>" + exitLines.map(function (line) { return "<p>" + line + "</p>"; }).join(""));
+
+    // Outcome for the position, when the curve can be drawn.
+    if (result.drawable && result.costKnown) {
+      var outcomeRows = row(tx("chartMaxProfit"), result.maxProfit === "unlimited" ? tx("chartUnlimited") : fmtNum(result.maxProfit * quantity));
+      outcomeRows += row(tx("chartMaxLoss"), result.maxLoss === "unlimited" ? tx("chartUnlimited") : fmtNum(result.maxLoss * quantity));
+      if (result.breakevens.length > 0) {
+        outcomeRows += row(tx("detBreakevens"), escape(result.breakevens.map(fmtNum).join(", ")));
+      }
+      parts.push("<h3>" + tx("detOutcome") + "</h3><dl>" + outcomeRows + "</dl>");
+    }
+
+    // Reference price and its time.
+    if (reference) {
+      var refRows = row(tx("detReference"), fmtNum(reference.underlyingPrice));
+      if (typeof reference.asOf === "string") refRows += row(tx("detAsOf"), escape(reference.asOf));
+      parts.push("<h3>" + tx("detReference") + "</h3><dl>" + refRows + "</dl>");
+    }
+
+    // Strategy, author and thesis, when the document has them.
+    var aboutRows = "";
+    if (typeof doc.strategy === "string") aboutRows += row(tx("detStrategy"), escape(doc.strategy));
+    if (doc.author && typeof doc.author === "object" && typeof doc.author.name === "string") {
+      aboutRows += row(tx("detAuthor"), escape(doc.author.name));
+    } else if (typeof doc.author === "string") {
+      aboutRows += row(tx("detAuthor"), escape(doc.author));
+    }
+    if (aboutRows) parts.push("<h3>" + tx("detAbout") + "</h3><dl>" + aboutRows + "</dl>");
+    if (typeof doc.thesis === "string") parts.push("<h3>" + tx("detThesis") + "</h3><p>" + escape(doc.thesis) + "</p>");
+
+    return parts.join("");
+  }
+
+  return { Error: OTFError, messages: messages, escape: escape, parse: parse, payoff: payoff, renderSvg: renderSvg, renderDetails: renderDetails };
+})();
+</script>
+<script id="otf-page">
+(function () {
+  "use strict";
+
+  var LIMIT = 65536;
+  var input = document.getElementById("otf-input");
+  var chart = document.getElementById("otf-chart");
+  var details = document.getElementById("otf-details");
+  var errorBox = document.getElementById("otf-error");
+  var status = document.getElementById("otf-status");
+  var fileInput = document.getElementById("otf-file");
+  var timer = 0;
+  var sizeTimer = 0;
+  var lastDoc = null;
+  var lastResult = null;
+  var lastWidth = 0;
+
+  function chartWidth() {
+    return chart.clientWidth > 0 ? chart.clientWidth : 1080;
+  }
+
+  function redrawChart() {
+    var w = chartWidth();
+    if (!lastDoc || w === lastWidth) return;
+    lastWidth = w;
+    chart.innerHTML = OTF.renderSvg(lastDoc, lastResult, { width: w });
+  }
+
+  function onResize() {
+    clearTimeout(sizeTimer);
+    sizeTimer = setTimeout(redrawChart, 150);
+  }
+
+  function showError(text) {
+    errorBox.textContent = text;
+    errorBox.hidden = false;
+  }
+
+  function clearError() {
+    errorBox.textContent = "";
+    errorBox.hidden = true;
+  }
+
+  function reset() {
+    chart.textContent = "";
+    details.textContent = OTF.messages.emptyDetails;
+    lastDoc = null;
+    lastResult = null;
+    clearError();
+  }
+
+  function render(text) {
+    if (text.length > LIMIT) {
+      showError(OTF.messages.tooLong);
+      return false;
+    }
+    var doc;
+    var result;
+    try {
+      doc = OTF.parse(text);
+      result = OTF.payoff(doc);
+    } catch (err) {
+      showError(err instanceof OTF.Error ? err.message : OTF.messages.pageError);
+      return false;
+    }
+    lastDoc = doc;
+    lastResult = result;
+    lastWidth = chartWidth();
+    chart.innerHTML = OTF.renderSvg(doc, result, { width: lastWidth });
+    details.innerHTML = OTF.renderDetails(doc, result);
+    clearError();
+    return true;
+  }
+
+  function renderInput() {
+    var text = input.value.trim();
+    if (!text) {
+      reset();
+      return;
+    }
+    if (render(text)) {
+      try {
+        history.replaceState(null, "", "#" + encodeURIComponent(text));
+      } catch (err) {
+        // Some browsers refuse this on a file opened from disk. Skip it.
+      }
+    }
+  }
+
+  function schedule() {
+    clearTimeout(timer);
+    timer = setTimeout(renderInput, 300);
+  }
+
+  function readTrade(text) {
+    input.value = text;
+    renderInput();
+  }
+
+  function fromHash() {
+    var hash = location.hash;
+    if (hash.length < 2) {
+      reset();
+      return;
+    }
+    var text;
+    try {
+      text = decodeURIComponent(hash.slice(1));
+    } catch (err) {
+      showError(OTF.messages.badHash);
+      return;
+    }
+    if (text.trim()) {
+      readTrade(text);
+    } else {
+      reset();
+    }
+  }
+
+  function readFile(file) {
+    if (!file) {
+      return;
+    }
+    if (file.size > LIMIT) {
+      showError(OTF.messages.fileTooBig);
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function () {
+      readTrade(String(reader.result));
+    };
+    reader.onerror = function () {
+      showError(OTF.messages.fileReadFail);
+    };
+    reader.readAsText(file);
+  }
+
+  function copyLink() {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(location.href).then(
+        function () { status.textContent = OTF.messages.linkCopied; },
+        function () { status.textContent = OTF.messages.linkFail; }
+      );
+    } else {
+      status.textContent = OTF.messages.linkFail;
+    }
+  }
+
+  input.addEventListener("input", schedule);
+  input.addEventListener("paste", function () {
+    clearTimeout(timer);
+    timer = setTimeout(renderInput, 0);
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll("button[data-example]"), function (button) {
+    button.addEventListener("click", function () {
+      readTrade(button.getAttribute("data-example"));
+    });
+  });
+
+  fileInput.addEventListener("change", function () {
+    readFile(fileInput.files && fileInput.files[0]);
+    fileInput.value = "";
+  });
+
+  document.addEventListener("dragover", function (event) {
+    event.preventDefault();
+  });
+  document.addEventListener("drop", function (event) {
+    event.preventDefault();
+    if (event.dataTransfer) {
+      readFile(event.dataTransfer.files && event.dataTransfer.files[0]);
+    }
+  });
+
+  document.getElementById("otf-copy").addEventListener("click", copyLink);
+  window.addEventListener("hashchange", fromHash);
+  window.addEventListener("resize", onResize);
+  if (typeof ResizeObserver === "function") {
+    new ResizeObserver(onResize).observe(chart);
+  }
+
+  fromHash();
+})();
+</script>
+</body>
+</html>

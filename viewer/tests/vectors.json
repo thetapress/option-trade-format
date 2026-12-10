@@ -1,0 +1,555 @@
+[
+  {
+    "name": "bull-call-spread",
+    "compact": "OTF1 SPY x2 +1 2027-01-15 600C -1 2027-01-15 610C @4.2db tif=day",
+    "core": {
+      "otf": "1.0",
+      "underlying": {
+        "symbol": "SPY",
+        "type": "equity"
+      },
+      "quantity": 2,
+      "legs": [
+        {
+          "type": "option",
+          "action": "buy",
+          "ratio": 1,
+          "expiration": "2027-01-15",
+          "strike": 600,
+          "right": "call"
+        },
+        {
+          "type": "option",
+          "action": "sell",
+          "ratio": 1,
+          "expiration": "2027-01-15",
+          "strike": 610,
+          "right": "call"
+        }
+      ],
+      "entry": {
+        "type": "limit",
+        "price": 4.2,
+        "effect": "debit",
+        "tif": "day"
+      }
+    }
+  },
+  {
+    "name": "calendar-spread",
+    "compact": "OTF1 QQQ -1 2026-12-18 520C +1 2027-01-15 520C @5.1db worst=5.3 tp=25% by=2026-12-17",
+    "core": {
+      "otf": "1.0",
+      "underlying": {
+        "symbol": "QQQ",
+        "type": "equity"
+      },
+      "legs": [
+        {
+          "type": "option",
+          "action": "sell",
+          "ratio": 1,
+          "expiration": "2026-12-18",
+          "strike": 520,
+          "right": "call"
+        },
+        {
+          "type": "option",
+          "action": "buy",
+          "ratio": 1,
+          "expiration": "2027-01-15",
+          "strike": 520,
+          "right": "call"
+        }
+      ],
+      "entry": {
+        "type": "limit",
+        "price": 5.1,
+        "effect": "debit",
+        "worstPrice": 5.3
+      },
+      "exit": {
+        "profitTarget": {
+          "percent": 25
+        },
+        "byDate": "2026-12-17"
+      }
+    }
+  },
+  {
+    "name": "call-ratio-backspread",
+    "compact": "OTF1 NVDA -1 2027-02-19 180C +2 2027-02-19 195C @even tif=gtc",
+    "core": {
+      "otf": "1.0",
+      "underlying": {
+        "symbol": "NVDA",
+        "type": "equity"
+      },
+      "legs": [
+        {
+          "type": "option",
+          "action": "sell",
+          "ratio": 1,
+          "expiration": "2027-02-19",
+          "strike": 180,
+          "right": "call"
+        },
+        {
+          "type": "option",
+          "action": "buy",
+          "ratio": 2,
+          "expiration": "2027-02-19",
+          "strike": 195,
+          "right": "call"
+        }
+      ],
+      "entry": {
+        "type": "limit",
+        "price": 0,
+        "effect": "even",
+        "tif": "gtc"
+      }
+    }
+  },
+  {
+    "name": "covered-call",
+    "compact": "OTF1 MSFT +100 STK -1 2027-01-15 500C @478.4db tif=day ref=484.9 asof=2026-12-07T15:30:00Z",
+    "core": {
+      "otf": "1.0",
+      "underlying": {
+        "symbol": "MSFT",
+        "type": "equity"
+      },
+      "legs": [
+        {
+          "type": "stock",
+          "action": "buy",
+          "ratio": 100
+        },
+        {
+          "type": "option",
+          "action": "sell",
+          "ratio": 1,
+          "expiration": "2027-01-15",
+          "strike": 500,
+          "right": "call"
+        }
+      ],
+      "entry": {
+        "type": "limit",
+        "price": 478.4,
+        "effect": "debit",
+        "tif": "day"
+      },
+      "reference": {
+        "asOf": "2026-12-07T15:30:00Z",
+        "underlyingPrice": 484.9
+      }
+    }
+  },
+  {
+    "name": "es-covered-call",
+    "compact": "OTF1 /ES@CME +1 FUT 2027-03 mult=50 -1 2027-03-19 7200C fut=2027-03 mult=50 @mkt",
+    "core": {
+      "otf": "1.0",
+      "underlying": {
+        "symbol": "ES",
+        "type": "future",
+        "exchange": "CME"
+      },
+      "legs": [
+        {
+          "type": "future",
+          "action": "buy",
+          "ratio": 1,
+          "contract": "2027-03",
+          "multiplier": 50
+        },
+        {
+          "type": "option",
+          "action": "sell",
+          "ratio": 1,
+          "expiration": "2027-03-19",
+          "strike": 7200,
+          "right": "call",
+          "contract": "2027-03",
+          "multiplier": 50
+        }
+      ],
+      "entry": {
+        "type": "market"
+      }
+    }
+  },
+  {
+    "name": "es-short-strangle",
+    "compact": "OTF1 /ES@CME -1 2027-03-19 7300C fut=2027-03 mult=50 -1 2027-03-19 6500P fut=2027-03 mult=50 @95cr tif=gtc tp=50% sl=200% dte=21",
+    "core": {
+      "otf": "1.0",
+      "underlying": {
+        "symbol": "ES",
+        "type": "future",
+        "exchange": "CME"
+      },
+      "legs": [
+        {
+          "type": "option",
+          "action": "sell",
+          "ratio": 1,
+          "expiration": "2027-03-19",
+          "strike": 7300,
+          "right": "call",
+          "contract": "2027-03",
+          "multiplier": 50
+        },
+        {
+          "type": "option",
+          "action": "sell",
+          "ratio": 1,
+          "expiration": "2027-03-19",
+          "strike": 6500,
+          "right": "put",
+          "contract": "2027-03",
+          "multiplier": 50
+        }
+      ],
+      "entry": {
+        "type": "limit",
+        "price": 95,
+        "effect": "credit",
+        "tif": "gtc"
+      },
+      "exit": {
+        "profitTarget": {
+          "percent": 50
+        },
+        "stopLoss": {
+          "percent": 200
+        },
+        "dte": 21
+      }
+    }
+  },
+  {
+    "name": "iron-condor",
+    "compact": "OTF1 SPY x1 -1 2027-01-15 610C +1 2027-01-15 615C -1 2027-01-15 590P +1 2027-01-15 585P @1.25cr worst=1.15 tif=day until=2026-12-08T21:00:00Z undmin=595 undmax=605 tp=50% sl=200% dte=7 ref=600.12 asof=2026-12-07T15:30:00Z ccy=USD",
+    "core": {
+      "otf": "1.0",
+      "currency": "USD",
+      "underlying": {
+        "symbol": "SPY",
+        "type": "equity"
+      },
+      "quantity": 1,
+      "legs": [
+        {
+          "type": "option",
+          "action": "sell",
+          "ratio": 1,
+          "expiration": "2027-01-15",
+          "strike": 610,
+          "right": "call"
+        },
+        {
+          "type": "option",
+          "action": "buy",
+          "ratio": 1,
+          "expiration": "2027-01-15",
+          "strike": 615,
+          "right": "call"
+        },
+        {
+          "type": "option",
+          "action": "sell",
+          "ratio": 1,
+          "expiration": "2027-01-15",
+          "strike": 590,
+          "right": "put"
+        },
+        {
+          "type": "option",
+          "action": "buy",
+          "ratio": 1,
+          "expiration": "2027-01-15",
+          "strike": 585,
+          "right": "put"
+        }
+      ],
+      "entry": {
+        "type": "limit",
+        "price": 1.25,
+        "effect": "credit",
+        "worstPrice": 1.15,
+        "tif": "day",
+        "validUntil": "2026-12-08T21:00:00Z",
+        "underlyingMin": 595,
+        "underlyingMax": 605
+      },
+      "exit": {
+        "profitTarget": {
+          "percent": 50
+        },
+        "stopLoss": {
+          "percent": 200
+        },
+        "dte": 7
+      },
+      "reference": {
+        "asOf": "2026-12-07T15:30:00Z",
+        "underlyingPrice": 600.12
+      }
+    }
+  },
+  {
+    "name": "long-call",
+    "compact": "OTF1 AAPL +1 2027-01-15 250C",
+    "core": {
+      "otf": "1.0",
+      "underlying": {
+        "symbol": "AAPL",
+        "type": "equity"
+      },
+      "legs": [
+        {
+          "type": "option",
+          "action": "buy",
+          "ratio": 1,
+          "expiration": "2027-01-15",
+          "strike": 250,
+          "right": "call"
+        }
+      ]
+    }
+  },
+  {
+    "name": "qqq-iron-condor",
+    "compact": "OTF1 QQQ x1 +1 2027-01-15 565P -1 2027-01-15 580P -1 2027-01-15 680C +1 2027-01-15 695C @5.43cr tp=75% ref=643.89 asof=2026-12-07T12:00:00-05:00",
+    "core": {
+      "otf": "1.0",
+      "underlying": {
+        "symbol": "QQQ",
+        "type": "equity"
+      },
+      "quantity": 1,
+      "legs": [
+        {
+          "type": "option",
+          "action": "buy",
+          "ratio": 1,
+          "expiration": "2027-01-15",
+          "strike": 565,
+          "right": "put"
+        },
+        {
+          "type": "option",
+          "action": "sell",
+          "ratio": 1,
+          "expiration": "2027-01-15",
+          "strike": 580,
+          "right": "put"
+        },
+        {
+          "type": "option",
+          "action": "sell",
+          "ratio": 1,
+          "expiration": "2027-01-15",
+          "strike": 680,
+          "right": "call"
+        },
+        {
+          "type": "option",
+          "action": "buy",
+          "ratio": 1,
+          "expiration": "2027-01-15",
+          "strike": 695,
+          "right": "call"
+        }
+      ],
+      "entry": {
+        "type": "limit",
+        "price": 5.43,
+        "effect": "credit"
+      },
+      "exit": {
+        "profitTarget": {
+          "percent": 75
+        }
+      },
+      "reference": {
+        "asOf": "2026-12-07T12:00:00-05:00",
+        "underlyingPrice": 643.89
+      }
+    }
+  },
+  {
+    "name": "spx-put-credit-spread",
+    "compact": "OTF1 ^SPX -1 2027-01-22 6700P root=SPXW +1 2027-01-22 6650P root=SPXW @4.5cr worst=4.2 undmin=6850 tp=50% sl=9 below=6720 ref=6912.4 asof=2026-12-07T15:30:00Z",
+    "core": {
+      "otf": "1.0",
+      "underlying": {
+        "symbol": "SPX",
+        "type": "index"
+      },
+      "legs": [
+        {
+          "type": "option",
+          "action": "sell",
+          "ratio": 1,
+          "expiration": "2027-01-22",
+          "strike": 6700,
+          "right": "put",
+          "root": "SPXW"
+        },
+        {
+          "type": "option",
+          "action": "buy",
+          "ratio": 1,
+          "expiration": "2027-01-22",
+          "strike": 6650,
+          "right": "put",
+          "root": "SPXW"
+        }
+      ],
+      "entry": {
+        "type": "limit",
+        "price": 4.5,
+        "effect": "credit",
+        "worstPrice": 4.2,
+        "underlyingMin": 6850
+      },
+      "exit": {
+        "profitTarget": {
+          "percent": 50
+        },
+        "stopLoss": {
+          "amount": 9
+        },
+        "underlyingBelow": 6720
+      },
+      "reference": {
+        "asOf": "2026-12-07T15:30:00Z",
+        "underlyingPrice": 6912.4
+      }
+    }
+  },
+  {
+    "name": "template-iron-condor",
+    "compact": "OTF1 QQQ -1 2027-01-15 0.2dP +1 2027-01-15 L1-15P -1 2027-01-15 0.2dC +1 2027-01-15 L3+15C @5cr tif=day tp=75%",
+    "core": {
+      "otf": "1.0",
+      "kind": "template",
+      "underlying": {
+        "symbol": "QQQ",
+        "type": "equity"
+      },
+      "legs": [
+        {
+          "type": "option",
+          "action": "sell",
+          "ratio": 1,
+          "right": "put",
+          "expiration": "2027-01-15",
+          "strikeBy": {
+            "delta": 0.2
+          }
+        },
+        {
+          "type": "option",
+          "action": "buy",
+          "ratio": 1,
+          "right": "put",
+          "expiration": "2027-01-15",
+          "strikeBy": {
+            "leg": 1,
+            "offset": -15
+          }
+        },
+        {
+          "type": "option",
+          "action": "sell",
+          "ratio": 1,
+          "right": "call",
+          "expiration": "2027-01-15",
+          "strikeBy": {
+            "delta": 0.2
+          }
+        },
+        {
+          "type": "option",
+          "action": "buy",
+          "ratio": 1,
+          "right": "call",
+          "expiration": "2027-01-15",
+          "strikeBy": {
+            "leg": 3,
+            "offset": 15
+          }
+        }
+      ],
+      "entry": {
+        "type": "limit",
+        "price": 5,
+        "effect": "credit",
+        "tif": "day"
+      },
+      "exit": {
+        "profitTarget": {
+          "percent": 75
+        }
+      }
+    }
+  },
+  {
+    "name": "template-put-credit-spread",
+    "compact": "OTF1 SPY -1 45dte 0.16dP +1 45dte L1-5P @0.8cr tp=50% sl=200% dte=21",
+    "core": {
+      "otf": "1.0",
+      "kind": "template",
+      "underlying": {
+        "symbol": "SPY",
+        "type": "equity"
+      },
+      "legs": [
+        {
+          "type": "option",
+          "action": "sell",
+          "ratio": 1,
+          "right": "put",
+          "expirationBy": {
+            "dte": 45
+          },
+          "strikeBy": {
+            "delta": 0.16
+          }
+        },
+        {
+          "type": "option",
+          "action": "buy",
+          "ratio": 1,
+          "right": "put",
+          "expirationBy": {
+            "dte": 45
+          },
+          "strikeBy": {
+            "leg": 1,
+            "offset": -5
+          }
+        }
+      ],
+      "entry": {
+        "type": "limit",
+        "price": 0.8,
+        "effect": "credit"
+      },
+      "exit": {
+        "profitTarget": {
+          "percent": 50
+        },
+        "stopLoss": {
+          "percent": 200
+        },
+        "dte": 21
+      }
+    }
+  }
+]

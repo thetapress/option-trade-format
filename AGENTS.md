@@ -27,6 +27,7 @@ OTF1 QQQ x1 +1 2027-01-15 565P -1 2027-01-15 580P -1 2027-01-15 680C +1 2027-01-
 | `otf/validate.py` | Reference code for the semantic rules V1 to V16. |
 | `otf/compact.py` | Reference parser and writer for the compact form. |
 | `tests/test_otf.py` | Valid and invalid cases for every rule. |
+| `viewer/index.html` | The viewer: one file of HTML, CSS and JavaScript. Its tests are in `viewer/tests/`. |
 
 ## Features
 
@@ -156,4 +157,5 @@ Follow these rules if you are changing OTF itself.
 - Add an example in both forms for each new feature, and a row for it in Appendix B of the specification.
 - Run `pytest` before you finish. Every example is validated and converted in both directions by the tests.
 - Keep rule identifiers stable. Add new rules at the end, as V17 and onward.
+- The viewer's parser must stay in step with `otf/compact.py`. After you change the compact form or the examples, regenerate the test vectors with `python viewer/tests/generate-vectors.py > viewer/tests/vectors.json`. Then run `pytest` and `node --test viewer/tests/*.test.mjs`. The `pytest` run fails when the vectors are stale.
 - Version 1.0 is a draft and covers opening trades only. Closing, rolling and adjusting a position are out of scope.

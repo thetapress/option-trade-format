@@ -389,3 +389,18 @@ def test_cli(tmp_path, capsys):
     assert json.loads(capsys.readouterr().out)["underlying"]["symbol"] == "SPY"
     assert main(["from-compact", "nonsense"]) == 2
     assert main(["validate", str(tmp_path / "missing.json")]) == 2
+
+
+# ---- viewer test vectors -------------------------------------------------
+
+def test_viewer_vectors_are_current():
+    """viewer/tests/vectors.json must match what the generator prints today."""
+    import importlib.util
+
+    tests_dir = Path(__file__).resolve().parent.parent / "viewer" / "tests"
+    spec = importlib.util.spec_from_file_location("generate_vectors", tests_dir / "generate-vectors.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.render() == (tests_dir / "vectors.json").read_text(encoding="utf-8"), (
+        "stale vectors: run python viewer/tests/generate-vectors.py > viewer/tests/vectors.json"
+    )
