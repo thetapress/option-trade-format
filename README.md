@@ -162,6 +162,12 @@ text = to_compact(doc)
 
 ## Viewer
 
+The viewer is live: **https://thetapress.github.io/option-trade-format/viewer/**
+
+To see a trade, put its compact form after the `#` in the address. Try it:
+
+[View the QQQ iron condor from the example above](https://thetapress.github.io/option-trade-format/viewer/#OTF1%20QQQ%20x1%20%2B1%202027-01-15%20565P%20-1%202027-01-15%20580P%20-1%202027-01-15%20680C%20%2B1%202027-01-15%20695C%20%405.43cr%20tp%3D75%25%20ref%3D643.89%20asof%3D2026-12-07T12%3A00%3A00-05%3A00)
+
 The viewer is a single file: `viewer/index.html`. It uses plain HTML, CSS and JavaScript, with no build step and no packages to install. Open the file from disk and it works. It also works from a USB stick, or from any web server you choose. The page loads nothing from the network and sends your trade nowhere.
 
 ```bash
@@ -169,7 +175,7 @@ open viewer/index.html      # macOS
 xdg-open viewer/index.html  # Linux
 ```
 
-The page is not hosted anywhere yet. Copy the file, or serve it yourself.
+The hosted copy is the same file, published from this repository by GitHub Pages. You can also copy the file and serve it yourself.
 
 ### What it shows
 
@@ -178,7 +184,7 @@ Paste a trade into the box, drop a `.otf.json` or `.otf.txt` file on the page, o
 - The payoff at expiration, with the strikes, the reference price, the exit levels and any exit target. The chart's description names the maximum profit, the maximum loss and the break-even prices. The entry price is shown in the details panel.
 - The details: every leg, the entry, the exit plan, and the reference price with the time it was taken.
 
-Press **Copy link** to share a trade. The trade goes after the `#` in the address, so the link opens the same trade on any copy of the file.
+Press **Copy link** to share a trade. The trade goes after the `#` in the address, so the link opens the same trade on any copy of the file. Browsers keep that part of the address to themselves, so the server that hosts the file never sees the trade.
 
 ### What it does not do
 
